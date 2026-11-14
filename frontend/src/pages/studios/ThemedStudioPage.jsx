@@ -23,6 +23,7 @@ import { useLanguage } from "../../i18n/LanguageContext";
  * @property {string} [heroOverlay]
  * @property {string} [fontHeading]
  * @property {string} [fontBody]
+ * @property {string} [fontDisplay]  märkets typsnitt för rubriken "Studion" (annars fontHeading)
  * @property {string} [googleFonts]
  * @property {'uppercase'|'none'} [headingTransform]
  * @property {number} [headingWeight]
@@ -61,7 +62,9 @@ function buildDefaultSteps(t) {
   ];
 }
 
-export function ThemedStudioPage({ slug, theme: themePartial = {} }) {
+const NO_PHOTOS = [];
+
+export function ThemedStudioPage({ slug, theme: themePartial = {}, photos = NO_PHOTOS }) {
   const { t: translate, language } = useLanguage();
   const { studio, loading, error } = usePublicStudio(slug);
 
@@ -443,6 +446,42 @@ export function ThemedStudioPage({ slug, theme: themePartial = {} }) {
                 2026-10-04), så sektionen har ingen sidmarginal. */}
             <div style={{ "--rg-edge": "1.5rem" }}>
               <RollingGallery images={galleryImages} studioName={studio.name} size="large" />
+            </div>
+          </section>
+        )}
+
+        {/* ── STUDION — foton av lokalen ur registret (studioRegistry.photos),
+            inte ur CRM:et: galleriet där är verken. Bara rubriken, i märkets
+            typsnitt (theme.fontDisplay). Fotona går kant i kant utan ram;
+            det svarta syns bara i skarvarna (användaren 2026-11-14). ── */}
+        {photos.length > 0 && (
+          <section aria-labelledby="ts-studio-title" style={{ background: t.bgDark, paddingTop: "4.5rem" }}>
+            <h2 id="ts-studio-title" style={headingStyle({
+              fontFamily: t.fontDisplay || t.fontHeading,
+              letterSpacing: "0.04em",
+              fontSize: "clamp(2rem, 5vw, 3.5rem)", color: t.textLight, lineHeight: 1.1,
+              marginBottom: "2.5rem", textAlign: "center", paddingInline: "1.5rem",
+            })}>
+              {translate("themedStudio.studioTitle")}
+            </h2>
+            <div className={`ts-studio${photos.length === 4 ? " ts-studio--mosaic" : ""}`}>
+              {photos.map((photo) => (
+                <figure key={photo.src} className={`ts-studio__photo ts-studio__photo--${photo.shape || "wide"}`}>
+                  <img
+                    src={photo.src}
+                    srcSet={photo.srcSet}
+                    sizes={photo.shape === "tall"
+                      ? "(min-width: 900px) 36vw, 50vw"
+                      : "(min-width: 900px) 64vw, 100vw"}
+                    width={photo.width}
+                    height={photo.height}
+                    alt={translate(photo.altKey, { name: studio.name })}
+                    loading="lazy"
+                    decoding="async"
+                    style={photo.position ? { objectPosition: photo.position } : undefined}
+                  />
+                </figure>
+              ))}
             </div>
           </section>
         )}

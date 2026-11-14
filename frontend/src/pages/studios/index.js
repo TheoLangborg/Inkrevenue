@@ -1,10 +1,29 @@
 import { GhostInkPage } from "./GhostInkPage";
+import rkLounge800 from "../../assets/royalkave/studio-lounge-800.webp";
+import rkLounge1200 from "../../assets/royalkave/studio-lounge-1200.webp";
+import rkLounge1600 from "../../assets/royalkave/studio-lounge-1600.webp";
+import rkLounge2400 from "../../assets/royalkave/studio-lounge-2400.webp";
+import rkFloor480 from "../../assets/royalkave/studio-floor-480.webp";
+import rkFloor640 from "../../assets/royalkave/studio-floor-640.webp";
+import rkFloor960 from "../../assets/royalkave/studio-floor-960.webp";
+import rkFloor1440 from "../../assets/royalkave/studio-floor-1440.webp";
+import rkBust480 from "../../assets/royalkave/studio-bust-480.webp";
+import rkBust640 from "../../assets/royalkave/studio-bust-640.webp";
+import rkBust960 from "../../assets/royalkave/studio-bust-960.webp";
+import rkBust1440 from "../../assets/royalkave/studio-bust-1440.webp";
+import rkChair800 from "../../assets/royalkave/studio-chair-800.webp";
+import rkChair1200 from "../../assets/royalkave/studio-chair-1200.webp";
+import rkChair1600 from "../../assets/royalkave/studio-chair-1600.webp";
+import rkChair2400 from "../../assets/royalkave/studio-chair-2400.webp";
 
 // Studio page registry — maps studio slug → { page | theme, cardTheme }.
 // Studios NOT listed here use the standard StudioProfilePage and default card styling.
 //
 // page:      a studio's own page component (rendered with { slug }) — wins over theme
 // theme:     passed to ThemedStudioPage — controls the full studio page look
+// photos:    ThemedStudioPage only — photos of the premises in the "Studion" section.
+//            Four in the order wide, tall, tall, wide make the mosaic (.ts-studio).
+//            Built with sharp from the studio's originals (no EXIF/GPS).
 // cardTheme: passed to PublicStudioCard — controls catalog card gradient + badge colors
 //
 // All theme fields are optional; missing fields fall back on DEFAULT_THEME in ThemedStudioPage.jsx.
@@ -47,12 +66,54 @@ export const studioRegistry = {
         "linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.2) 55%, transparent 100%)",
       fontHeading: "'Barlow Condensed', 'Arial Narrow', Arial, sans-serif",
       fontBody: "'Inter', 'Helvetica Neue', Arial, sans-serif",
+      // Märkets typsnitt (design-system/royalkave): närmaste fria släkting till
+      // logotypens Didone. Används än så länge bara av rubriken "Studion";
+      // övriga rubriker står kvar i Barlow Condensed.
+      fontDisplay: "'Playfair Display', 'Didot', 'Bodoni MT', Georgia, serif",
       googleFonts:
-        "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;900&family=Inter:wght@400;500&display=swap",
+        "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;900&family=Inter:wght@400;500&family=Playfair+Display:wght@900&display=swap",
       headingTransform: "uppercase",
       headingWeight: 900,
       borderRadius: 999,
     },
+    // Royal Kaves egna foton av lokalen (användaren 2026-11-14).
+    photos: [
+      {
+        shape: "wide",
+        src: rkLounge1200,
+        srcSet: `${rkLounge800} 800w, ${rkLounge1200} 1200w, ${rkLounge1600} 1600w, ${rkLounge2400} 2400w`,
+        width: 2400,
+        height: 1800,
+        altKey: "royalkave.photoLoungeAlt",
+      },
+      {
+        shape: "tall",
+        src: rkFloor640,
+        srcSet: `${rkFloor480} 480w, ${rkFloor640} 640w, ${rkFloor960} 960w, ${rkFloor1440} 1440w`,
+        width: 1440,
+        height: 1920,
+        position: "50% 45%",
+        altKey: "royalkave.photoFloorAlt",
+      },
+      {
+        shape: "tall",
+        src: rkBust640,
+        srcSet: `${rkBust480} 480w, ${rkBust640} 640w, ${rkBust960} 960w, ${rkBust1440} 1440w`,
+        width: 1440,
+        height: 1920,
+        // Huvudet högt upp i bilden: beskärningen får ta av sockeln, inte blommorna.
+        position: "50% 25%",
+        altKey: "royalkave.photoBustAlt",
+      },
+      {
+        shape: "wide",
+        src: rkChair1200,
+        srcSet: `${rkChair800} 800w, ${rkChair1200} 1200w, ${rkChair1600} 1600w, ${rkChair2400} 2400w`,
+        width: 2400,
+        height: 1800,
+        altKey: "royalkave.photoChairAlt",
+      },
+    ],
     cardTheme: {
       // Light black tint to match their monochrome brand
       gradient: "linear-gradient(180deg, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0.36) 100%)",

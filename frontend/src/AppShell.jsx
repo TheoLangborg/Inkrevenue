@@ -167,7 +167,7 @@ function getPageFromPath(pathname) {
       element: CustomStudioPage
         ? <CustomStudioPage slug={slug} />
         : entry
-          ? <ThemedStudioPage slug={slug} theme={entry.theme} />
+          ? <ThemedStudioPage slug={slug} theme={entry.theme} photos={entry.photos} />
           : <StudioProfilePage slug={slug} />
     };
   }

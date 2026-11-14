@@ -432,7 +432,17 @@ export const en = {
     studioAlt: "{{name}} studio",
     imageAlt: "{{name}} — image {{index}}",
     fallbackTitle: "Studio",
-    cityKind: "{{city}} · Tattoo studio"
+    cityKind: "{{city}} · Tattoo studio",
+    // The section with photos of the premises (studioRegistry.photos).
+    studioTitle: "The studio"
+  },
+
+  // Royalkave's photos of the premises, pages/studios/index.js.
+  royalkave: {
+    photoLoungeAlt: "The lounge at {{name}}: a leather sofa under a black arch, the work stations behind it",
+    photoFloorAlt: "The tattoo chair on the glossy black marble floor",
+    photoBustAlt: "Plaster bust in front of a black-and-white photograph of a waterfall",
+    photoChairAlt: "Black leather tattoo chair, with the next room through the arch"
   },
 
   // Ghost Ink's own studio page, pages/studios/GhostInkPage.jsx.

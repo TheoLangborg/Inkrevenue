@@ -439,7 +439,17 @@ export const sv = {
     studioAlt: "{{name}} studio",
     imageAlt: "{{name}} — bild {{index}}",
     fallbackTitle: "Studio",
-    cityKind: "{{city}} · Tatueringsstudio"
+    cityKind: "{{city}} · Tatueringsstudio",
+    // Sektionen med fotona av lokalen (studioRegistry.photos).
+    studioTitle: "Studion"
+  },
+
+  // Royalkaves foton av lokalen, pages/studios/index.js.
+  royalkave: {
+    photoLoungeAlt: "Loungen hos {{name}}: skinnsoffa under ett svart valv, arbetsplatserna bakom",
+    photoFloorAlt: "Tatueringsstolen på det blanka svarta marmorgolvet",
+    photoBustAlt: "Gipsbyst framför ett svartvitt fotografi av ett vattenfall",
+    photoChairAlt: "Tatueringsstol i svart läder, med nästa rum genom valvet"
   },
 
   // Ghost Inks egen studiosida, pages/studios/GhostInkPage.jsx.
