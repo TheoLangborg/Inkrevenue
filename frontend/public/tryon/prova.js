@@ -42,6 +42,7 @@
     screen: 'start',
     body: null, // { raw, fixed, canvas, view }: fixed är fotot med rättat ljus, canvas det som visas, view kopian på skärmen
     autoLight: true,
+    clip: true, // tatueringen följer kroppens form: klipps där kroppen i fotot tar slut och böjs runt armen (bodyMaskAt, armAt)
     motifs: [], mi: -1, // alla tatueringar syns på fotot, var och en med sin placering (m.pl); mi är den valda
     sheet: null, // adjust | motif | photo
     tab: 'erase', // verktyget när tatueringen visas för sig: ring | erase | crop | white
@@ -576,13 +577,13 @@
     S.motifs.forEach((m, i) => {
       const fast = !!live && i === S.mi;
       if (under && !fast) return;
-      E.drawMotif(c2d, m, m.o, m.pl, canvas.width, canvas.height, { multiply: true, skin: canvas, fast, moving: fast && live === 'move' });
+      E.drawMotif(c2d, m, m.o, m.pl, canvas.width, canvas.height, { multiply: true, skin: canvas, clip: S.clip, fast, moving: fast && live === 'move' });
     });
   }
 
   let back = null; // { photo, mi, motifs, canvas }: fotot med alla tatueringar utom den valda
   function backdrop(photo) {
-    if (back && back.photo === photo && back.mi === S.mi && back.motifs === S.motifs) return back.canvas;
+    if (back && back.photo === photo && back.mi === S.mi && back.motifs === S.motifs && back.clip === S.clip) return back.canvas;
     dropBackdrop();
     const { width, height } = S.body.canvas;
     const canvas = E.newCanvas(width, height);
@@ -591,9 +592,9 @@
     c2d.imageSmoothingQuality = 'high';
     c2d.drawImage(photo, 0, 0);
     S.motifs.forEach((m, i) => {
-      if (i !== S.mi) E.drawMotif(c2d, m, m.o, m.pl, width, height, { multiply: true, skin: S.body.canvas });
+      if (i !== S.mi) E.drawMotif(c2d, m, m.o, m.pl, width, height, { multiply: true, skin: S.body.canvas, clip: S.clip });
     });
-    back = { photo, mi: S.mi, motifs: S.motifs, canvas };
+    back = { photo, mi: S.mi, motifs: S.motifs, clip: S.clip, canvas };
     return canvas;
   }
   function dropBackdrop() {
@@ -1758,6 +1759,8 @@
     syncPics();
     changed();
   });
+  // Ett val för hela fotot, som en vy: inget steg i ångra.
+  $('#swClip').addEventListener('change', (e) => { S.clip = e.target.checked; changed(); });
   $('#rngBrush').addEventListener('input', (e) => { S.brush = Number(e.target.value); syncEdit(); });
 
   /*

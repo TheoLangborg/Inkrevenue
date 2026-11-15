@@ -30,6 +30,29 @@ window.TryonEngine = (() => {
   const SKIN_HUE_BOOST = 3; // färgtonen får göra bläcket högst så här mycket starkare än ljusheten visar
   const SKIN_INK = 0.85; // det starkaste bläcket innanför ringen dras upp till så här mycket täckning
   const SKIN_GAIN_MAX = 2.5; // men högst så här många gånger
+  const SKIN_EDGE = 1.5; // bandet längs kanten där huden skattas längs kanten (skuggan), i andel av SKIN_RADIUS
+  const SKIN_EDGE_RIM = 7; // så många rutor in från kanten räknas varje avstånd för sig (den ljusa randen ligger där)
+  // Ringa in på hud: bakgrunden runt kroppen räknas bort (dropBackground).
+  const BG_CELLS = 300; // rutor på längsta sidan
+  const BG_DARK = 0.25; // mörk bakgrund: mörkare än så här mycket av den ljusa huden
+  const BG_DARK_MIN = 10;
+  const BG_DARK_MAX = 48;
+  const BG_SMOOTH = 8; // och slät: standardavvikelsen i rutan under så här
+  const BG_SEED_T = 4; // bakgrunden börjar vid ringens kant bara i rutor som är så här släta
+  const BG_SEED_L = 24; // och så här mörka. Bakgrunden vid ringen låg på 0–24 i portföljfotona, så en ring som
+  // skär genom grå skuggning eller mörkgrått bläck tar inte bort det. Kolsvart bläck som ringen skär genom kan försvinna.
+  const BG_STEP = 1.5; // ett steg får vara så här mycket ljusare än bakgrunden hittills, plus mer för brus
+  const BG_PART = 0.2; // delar av kroppen mindre än så här mycket av den största är lösa öar
+  const BG_EDGE = 0.006; // kroppen krymper så här mycket av utsnittets längsta sida mot bakgrunden
+  // Motivet klipps där kroppen i fotot tar slut (bodyOf).
+  const BODY_RES = 320; // kroppen hittas i den här upplösningen, längsta sidan
+  const BODY_MIN = 0.03; // minst så här stor del av fotot ska vara hud, annars klipps inget
+  const BODY_DIST = 3; // hud: färgtonen inom så här många spridningar från hudens
+  const BODY_SPREAD_MIN = 3; // spridningen i färgtonen räknas som minst så här stor
+  const BODY_CLOSE = 0.02; // glipor smalare än två gånger så här mycket av längsta sidan blir kropp
+  const BEND_LONG = 1.5; // motivet böjs bara runt en kroppsdel som är minst så här många gånger längre än bred
+  const BEND_PART_MAX = 0.6; // och som inte fyller mer än så här mycket av fotot (då har tröjan eller väggen hudens ton)
+  const BEND_ROWS = 0.6; // och där minst så här många tvärsnitt nära motivet hittar båda kanterna
 
   function newCanvas(w, hh) {
     const c = document.createElement('canvas');
@@ -355,7 +378,7 @@ window.TryonEngine = (() => {
       name, thumb: thumbOf(c, 128, true), hasAlpha: hasAlpha(c), photo: c, ring: null,
       orig: c, src: c, erase: null, ink: null, undo: [], redo: [], rev: 0, eraseRev: 0,
       wp: null, wpSrc: null, grid: null, gridSrc: null, pre: null, preKey: '', base: null, baseKey: '', out: null, outKey: '', bold: null,
-      sprite: null,
+      sprite: null, bent: null, // bent: lagren böjda runt armen för den senaste placeringen (bendLayers)
       inverted: false, // vitt på svart: ljusheten är vänd i orig och src, men inte i photo
     };
   }
@@ -1424,9 +1447,14 @@ window.TryonEngine = (() => {
 
     const img = cx.getImageData(0, 0, W, H);
     if (m.inverted) invertLight(img.data); // vitt på svart, som när motivet lästes in
+    // Bakgrunden först, så att bara kroppen eller pappret avgör om det är hud.
+    const ringed = inside.slice();
+    const gone = dropBackground(img.data, inside, W, H);
     const skin = onSkin(img.data, inside);
     let cut = 0;
-    if (skin) cut = skinToPaper(img.data, inside, W, H);
+    // Utsnittets sidor som ligger vid fotots kant, där kroppen fortsätter utanför fotot.
+    const open = [x0 <= 0, y0 <= 0, x0 + bw >= photo.width, y0 + bh >= photo.height];
+    if (skin) cut = skinToPaper(img.data, inside, W, H, gone, open, gone ? ringed : null);
     else fillPaper(crop, img.data, inside);
     cx.putImageData(img, 0, 0);
 
@@ -1469,6 +1497,175 @@ window.TryonEngine = (() => {
     return !(c < l * 0.25 || r - g < (g - b) * 0.6 || g >= r);
   }
 
+  /*
+   * Ringen visar ungefär var tatueringen är, och resten räknas bort här: det som inte är kroppen tas ur inside,
+   * så att det blir vitt (inget bläck) och inte påverkar skattningen av huden.
+   * 1. Bakgrunden: mörka och släta rutor som hänger ihop med ringens kant. Svart fotobakgrund och mörka kläder
+   *    är nästan svarta och släta, medan bläck på hud har struktur, och armens kontur är en kant som stoppar.
+   * 2. Lösa öar: det som efter det inte hänger ihop med kroppen, som tryck på en tröja. Bara de stora delarna
+   *    blir kvar, så att två armar eller en arm och en hand går bra.
+   * 3. Kanten i full upplösning: mörka pixlar i rutorna närmast bakgrunden som hänger ihop med den, så att
+   *    ingen svart kontur blir kvar runt armen.
+   */
+  function dropBackground(d, inside, W, H) {
+    const f = Math.max(1, Math.round(Math.max(W, H) / BG_CELLS));
+    const w = Math.ceil(W / f);
+    const h = Math.ceil(H / f);
+    const n = w * h;
+    const S = new Float32Array(n);
+    const S2 = new Float32Array(n);
+    const N = new Uint16Array(n);
+    const I = new Uint16Array(n);
+    const warmth = new Float32Array(n); // rött minus blått, summerat per ruta
+    const red = new Float32Array(n);
+    const lum = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) {
+      const row = ((y / f) | 0) * w;
+      for (let x = 0; x < W; x++) {
+        const p = y * W + x;
+        const i = p * 4;
+        const l = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+        const j = row + ((x / f) | 0);
+        lum[p] = l;
+        S[j] += l;
+        S2[j] += l * l;
+        N[j]++;
+        warmth[j] += d[i] - d[i + 2];
+        red[j] += d[i];
+        if (inside[p]) I[j]++;
+      }
+    }
+    const L = new Float32Array(n);
+    const T = new Float32Array(n);
+    const cin = new Uint8Array(n);
+    for (let j = 0; j < n; j++) {
+      L[j] = S[j] / N[j];
+      T[j] = Math.sqrt(Math.max(0, S2[j] / N[j] - L[j] * L[j]));
+      // Hud är rödbrun också i skugga och på mörk hud, medan svart fotobakgrund, kläder och väggar är grå.
+      // Rutor som ser ut som hud är aldrig bakgrund, så att mörk hud runt en tatuering blir kvar.
+      const skinTone = warmth[j] / N[j] > 8 + 0.15 * (red[j] / N[j]);
+      cin[j] = I[j] * 2 > N[j] ? (skinTone ? 2 : 1) : 0;
+    }
+    const lit = quantile(L, cin, 0.9); // den ljusa huden
+    const dark = clamp(lit * BG_DARK, BG_DARK_MIN, BG_DARK_MAX);
+
+    // 1. Från ringens kant genom mörka och släta rutor. Varje väg bär med sig bakgrundens ljushet och brus
+    // hittills (glidande medel), och ett steg får bara avvika lite från dem. Då följer den en bakgrund som ljusnar
+    // sakta (vinjettering) eller är kornig (en vägg), men stannar vid armens kant, också där tatueringen själv är
+    // mörk. En utfrätt svart fotobakgrund var 0 i ljushet och 0 i brus, och tatueringens mörka himmel bredvid
+    // 5–30 med brus 0,6–8. Ett svart axelband låg på 13 med brus 0,5 och en kornig vägg på 2–14 med brus 1–4.
+    const bg = new Uint8Array(n);
+    const ref = new Float32Array(n);
+    const refT = new Float32Array(n);
+    const q = new Int32Array(n);
+    let qn = 0;
+    const can = (j) => cin[j] === 1 && !bg[j] && L[j] < dark && T[j] < BG_SMOOTH;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const j = y * w + x;
+        if (!can(j) || T[j] >= BG_SEED_T || L[j] > BG_SEED_L) continue;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || !cin[j - 1] || !cin[j + 1] || !cin[j - w] || !cin[j + w]) {
+          bg[j] = 1;
+          ref[j] = L[j];
+          refT[j] = T[j];
+          q[qn++] = j;
+        }
+      }
+    }
+    for (let k = 0; k < qn; k++) {
+      const j = q[k];
+      const x = j % w;
+      const lim = ref[j] + BG_STEP + 2 * refT[j] + 0.1 * ref[j];
+      const limT = 0.8 + 2.5 * refT[j];
+      for (const t of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) {
+        if (t < 0 || t >= n || !can(t) || L[t] > lim || T[t] > limT) continue;
+        bg[t] = 1;
+        ref[t] = ref[j] * 0.8 + L[t] * 0.2;
+        refT[t] = refT[j] * 0.8 + T[t] * 0.2;
+        q[qn++] = t;
+      }
+    }
+
+    // 2. Det som är kvar av kroppen, i delar. De stora delarna stannar.
+    const part = new Int32Array(n).fill(-1);
+    const sizes = [];
+    for (let s = 0; s < n; s++) {
+      if (!cin[s] || bg[s] || part[s] >= 0) continue;
+      const id = sizes.length;
+      let m = 0;
+      qn = 0;
+      q[qn++] = s;
+      part[s] = id;
+      for (let k = 0; k < qn; k++) {
+        const j = q[k];
+        m++;
+        const x = j % w;
+        for (let dy = -w; dy <= w; dy += w) {
+          for (let dx = x > 0 ? -1 : 0; dx <= (x < w - 1 ? 1 : 0); dx++) {
+            const t = j + dy + dx;
+            if (t >= 0 && t < n && cin[t] && !bg[t] && part[t] < 0) { part[t] = id; q[qn++] = t; }
+          }
+        }
+      }
+      sizes.push(m);
+    }
+    let big = 0;
+    for (const s of sizes) if (s > big) big = s;
+    for (let j = 0; j < n; j++) if (part[j] >= 0 && sizes[part[j]] < big * BG_PART) bg[j] = 1;
+
+    // 3. Ta bort bakgrunden ur inside, och de mörka pixlarna vid kanten som hänger ihop med den.
+    const near = new Uint8Array(n); // rutor intill bakgrunden, där kanten finns
+    for (let j = 0; j < n; j++) {
+      if (bg[j]) continue;
+      const x = j % w;
+      if ((x > 0 && bg[j - 1]) || (x < w - 1 && bg[j + 1]) || (j >= w && bg[j - w]) || (j + w < n && bg[j + w])) near[j] = 1;
+    }
+    const px = new Int32Array(W * H);
+    let pn = 0;
+    let removed = 0;
+    for (let y = 0; y < H; y++) {
+      const row = ((y / f) | 0) * w;
+      for (let x = 0; x < W; x++) {
+        const p = y * W + x;
+        if (!inside[p] || !bg[row + ((x / f) | 0)]) continue;
+        inside[p] = 0;
+        removed++;
+        px[pn++] = p;
+      }
+    }
+    for (let k = 0; k < pn; k++) {
+      const p = px[k];
+      const y = (p / W) | 0;
+      const x = p - y * W;
+      for (const t of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) {
+        if (t < 0 || !inside[t] || lum[t] >= dark) continue;
+        const ty = (t / W) | 0;
+        if (!near[((ty / f) | 0) * w + (((t - ty * W) / f) | 0)]) continue;
+        inside[t] = 0;
+        removed++;
+        px[pn++] = t;
+      }
+    }
+    // 4. Kroppens kontur mot bakgrunden är en mörk linje (skugga och kantpixlar). Kroppen krymper lite där.
+    let from = 0;
+    for (let step = Math.round(Math.max(W, H) * BG_EDGE); step > 0 && from < pn; step--) {
+      const end = pn;
+      for (let k = from; k < end; k++) {
+        const p = px[k];
+        const y = (p / W) | 0;
+        const x = p - y * W;
+        for (const t of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) {
+          if (t < 0 || !inside[t]) continue;
+          inside[t] = 0;
+          removed++;
+          px[pn++] = t;
+        }
+      }
+      from = end;
+    }
+    return removed;
+  }
+
   /* Det utanför ringen får pappersfärgen runt omkring, så att det försvinner med pappret. */
   function fillPaper(crop, d, inside) {
     const W = crop.width;
@@ -1499,14 +1696,23 @@ window.TryonEngine = (() => {
    * Svagt bläck dras sedan upp, så att en blek tatuering blir tydlig. Resultatet blir svart bläck på vitt, och
    * rött bläck försvinner, eftersom det varken mörkar rödkanalen eller gör huden grå. Det utanför ringen blir vitt.
    * Returnerar rensningen, satt efter hudens brus.
+   * gone är antalet pixlar som dropBackground tog bort. De räknas som det starkaste bläcket i skattningarna av
+   * hudens ton och förstärkningen, som när bakgrunden låg kvar, så att tatueringen får samma ton som förut och
+   * bara bakgrunden försvinner. Utan dem drogs svagt och färgat bläck upp till svarta fläckar.
    */
-  function skinToPaper(d, inside, W, H) {
+  function skinToPaper(d, inside, W, H, gone = 0, open = [true, true, true, true], ringed = null) {
     const N = W * H;
+    let kept = 0;
+    if (gone) for (let p = 0; p < N; p++) kept += inside[p];
+    const quant = (a, q) => {
+      const r = gone ? (q * (kept + gone)) / Math.max(1, kept) : q;
+      return r >= 1 ? 1 : quantile(a, inside, r);
+    };
     const f = Math.max(1, Math.round(Math.max(W, H) / 250)); // skattningarna görs i låg upplösning, de är ändå mjuka
     const side = Math.max(Math.ceil(W / f), Math.ceil(H / f));
     const warm = new Float32Array(N); // hur rödbrun pixeln är: 0 för grått, och samma i skugga som i ljus
     for (let p = 0, i = 0; p < N; p++, i += 4) warm[p] = (d[i] - d[i + 2]) / (d[i] + 16);
-    const SR = skinLevel((p) => d[p * 4], inside, W, H, f, Math.max(2, Math.round(side * SKIN_RADIUS)), false);
+    const SR = skinLevel((p) => d[p * 4], inside, W, H, f, Math.max(2, Math.round(side * SKIN_RADIUS)), false, { open, ringed });
     const SU = skinLevel((p) => warm[p], inside, W, H, f, Math.max(2, Math.round(side * SKIN_HUE_RADIUS)), true);
 
     const aR = new Float32Array(N); // täckningen enligt ljusheten
@@ -1518,12 +1724,12 @@ window.TryonEngine = (() => {
     }
     // Hudens ton skattas från de varmaste partierna, så vanlig hud ser lite grå ut. Det som 30 procent av
     // ringen når räknas som hud.
-    const off = Math.min(0.9, quantile(aU, inside, 0.3));
+    const off = Math.min(0.9, quant(aU, 0.3));
     for (let p = 0; p < N; p++) if (inside[p]) aU[p] = Math.max(0, (aU[p] - off) / (1 - off));
-    const boost = clamp(1 + (quantile(aU, inside, 0.995) / Math.max(0.05, quantile(aR, inside, 0.995)) - 1.2) * 4, 1, SKIN_HUE_BOOST);
+    const boost = clamp(1 + (quant(aU, 0.995) / Math.max(0.05, quant(aR, 0.995)) - 1.2) * 4, 1, SKIN_HUE_BOOST);
     const A = aR;
     for (let p = 0; p < N; p++) if (inside[p]) A[p] = Math.max(aR[p], Math.min(aU[p], boost * aR[p]));
-    const gain = clamp(SKIN_INK / Math.max(0.01, quantile(A, inside, 0.995)), 1, SKIN_GAIN_MAX);
+    const gain = clamp(SKIN_INK / Math.max(0.01, quant(A, 0.995)), 1, SKIN_GAIN_MAX);
 
     const hist = new Uint32Array(101);
     for (let p = 0; p < N; p++) {
@@ -1550,16 +1756,27 @@ window.TryonEngine = (() => {
    * en brusig kanal. Sedan det största inom radien r och det minsta av det, så att bläck smalare än radien
    * försvinner och bara huden blir kvar. Till sist utjämnat och uppskalat.
    */
-  function skinLevel(get, inside, W, H, f, r, mean) {
-    const w = Math.ceil(W / f);
-    const h = Math.ceil(H / f);
+  function skinLevel(get, inside, W, H, f, r, mean, edge = null) {
+    // Med edge läggs tomma rutor till utanför utsnittets kanter, utom där fotot tar slut (edge.open: vänster,
+    // uppe, höger, nere). Där ringen själv är utsnittets kant räknas den då som resten av ringens kant, och en
+    // hud som mörknar mot den följs i stället för att bli bläck. Vid fotots kant fortsätter kroppen.
+    // edge.ringed är ringen innan bakgrunden togs bort. Det som togs bort är kroppens kant (followEdge).
+    const pl = edge && !edge.open[0] ? r : 0;
+    const pt = edge && !edge.open[1] ? r : 0;
+    const w = Math.ceil(W / f) + pl + (edge && !edge.open[2] ? r : 0);
+    const h = Math.ceil(H / f) + pt + (edge && !edge.open[3] ? r : 0);
     const top = new Float32Array(w * h).fill(-Infinity);
     const count = new Uint16Array(w * h);
+    const ringed = edge && edge.ringed;
+    const bg = ringed ? new Uint8Array(w * h) : null; // rutor med bakgrund som dropBackground tog bort
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const p = y * W + x;
-        if (!inside[p]) continue;
-        const j = Math.floor(y / f) * w + Math.floor(x / f);
+        if (!inside[p]) {
+          if (ringed && ringed[p]) bg[(Math.floor(y / f) + pt) * w + Math.floor(x / f) + pl] = 1;
+          continue;
+        }
+        const j = (Math.floor(y / f) + pt) * w + Math.floor(x / f) + pl;
         const v = get(p);
         if (mean) top[j] = count[j] ? top[j] + v : v;
         else if (v > top[j]) top[j] = v;
@@ -1578,22 +1795,102 @@ window.TryonEngine = (() => {
     for (let j = 0; j < grown.length; j++) if (grown[j] === -Infinity) grown[j] = Infinity;
     const skin = rankFilter(grown, w, h, r, false);
     for (let j = 0; j < skin.length; j++) if (skin[j] === Infinity) skin[j] = n ? sum / n : 0;
+    const edgeW = bg ? followEdge(top, count, bg, skin, w, h, r) : null;
     const S = boxBlur(skin, w, h, Math.max(1, r >> 1));
+    // Närmast kroppens kant utan utjämning, som annars drar in den ljusa randen och bakgrunden i skuggan.
+    if (edgeW) for (let j = 0; j < S.length; j++) if (edgeW[j]) S[j] += edgeW[j] * (skin[j] - S[j]);
     const out = new Float32Array(W * H);
+    const gw = Math.ceil(W / f);
+    const gh = Math.ceil(H / f);
     for (let y = 0; y < H; y++) {
-      const fy = clamp((y + 0.5) / f - 0.5, 0, h - 1);
-      const gy0 = Math.floor(fy);
-      const gy1 = Math.min(h - 1, gy0 + 1);
-      const ty = fy - gy0;
+      const fy = clamp((y + 0.5) / f - 0.5, 0, gh - 1);
+      const gy0 = Math.floor(fy) + pt;
+      const gy1 = Math.min(gh - 1 + pt, gy0 + 1);
+      const ty = fy + pt - gy0;
       for (let x = 0; x < W; x++) {
-        const fx = clamp((x + 0.5) / f - 0.5, 0, w - 1);
-        const gx0 = Math.floor(fx);
-        const gx1 = Math.min(w - 1, gx0 + 1);
-        const tx = fx - gx0;
-        out[y * W + x] = (S[gy0 * w + gx0] * (1 - tx) + S[gy0 * w + gx1] * tx) * (1 - ty) + (S[gy1 * w + gx0] * (1 - tx) + S[gy1 * w + gx1] * tx) * ty;
+        const fx = clamp((x + 0.5) / f - 0.5, 0, gw - 1);
+        const gx0 = Math.floor(fx) + pl;
+        const gx1 = Math.min(gw - 1 + pl, gx0 + 1);
+        const tx = fx + pl - gx0;
+        let v = (S[gy0 * w + gx0] * (1 - tx) + S[gy0 * w + gx1] * tx) * (1 - ty) + (S[gy1 * w + gx0] * (1 - tx) + S[gy1 * w + gx1] * tx) * ty;
+        if (edgeW) {
+          // Vid kroppens kant kan den ljusa randen sluta tvärt, och då ska skuggan intill inte få randens värde.
+          const j = (Math.floor(y / f) + pt) * w + Math.floor(x / f) + pl;
+          if (edgeW[j] && S[j] < v) v = S[j];
+          // Ytterst, där randen faller av inom samma ruta, följer huden pixlarna runt omkring.
+          if (edgeW.lvl[j] && edgeW.lvl[j] <= 2) {
+            let s = 0;
+            let c = 0;
+            for (let yy = Math.max(0, y - 1); yy <= Math.min(H - 1, y + 1); yy++) {
+              for (let xx = Math.max(0, x - 1); xx <= Math.min(W - 1, x + 1); xx++) {
+                if (inside[yy * W + xx]) { s += get(yy * W + xx); c++; }
+              }
+            }
+            if (c && s / c < v) v = s / c;
+          }
+        }
+        out[y * W + x] = v;
       }
     }
     return out;
+  }
+
+  /*
+   * Huden längs kroppens kant, där dropBackground tog bort bakgrunden. Armen är rund, så huden mörknar mot
+   * kanten, och ofta ligger en ljus rand ytterst (ljus som träffar kanten). Då blir skuggbandet en dal mellan
+   * två ljusa partier, och stängningen fyller den som om det vore ett brett streck. Skuggan är densamma på samma
+   * avstånd från kanten, medan bläck varierar längs den. Därför stängs här varje avstånd för sig, bara längs
+   * kanten, och huden i bandet närmast kanten får det lägre av de två. Längre in än bandet är allt som förut.
+   * Inte vid ringens kant: en ring dragen tätt runt tatueringen har konturen längs kanten, och den är bläck.
+   * top, count och bg är rutorna som skinLevel byggt, och skin ändras på plats.
+   */
+  function followEdge(top, count, bg, skin, w, h, r) {
+    const n = w * h;
+    const D = Math.max(2, Math.round(r * SKIN_EDGE));
+    const lvl = new Uint8Array(n); // avståndet till bakgrunden, 1–D, och 0 utanför eller längre in
+    const q = new Int32Array(n);
+    let qn = 0;
+    for (let j = 0; j < n; j++) {
+      if (!bg[j]) continue;
+      if (count[j] && !lvl[j]) { lvl[j] = 1; q[qn++] = j; }
+      const x = j % w;
+      for (let dy = -w; dy <= w; dy += w) {
+        for (let dx = x > 0 ? -1 : 0; dx <= (x < w - 1 ? 1 : 0); dx++) {
+          const t = j + dy + dx;
+          if (t >= 0 && t < n && count[t] && !lvl[t]) { lvl[t] = 1; q[qn++] = t; }
+        }
+      }
+    }
+    for (let k = 0; k < qn; k++) {
+      const j = q[k];
+      if (lvl[j] >= D) continue;
+      const x = j % w;
+      for (let dy = -w; dy <= w; dy += w) {
+        for (let dx = x > 0 ? -1 : 0; dx <= (x < w - 1 ? 1 : 0); dx++) {
+          const t = j + dy + dx;
+          if (t >= 0 && t < n && count[t] && !lvl[t]) { lvl[t] = lvl[j] + 1; q[qn++] = t; }
+        }
+      }
+    }
+    const wgt = new Float32Array(n); // hur mycket av det här som gäller per ruta, 1 närmast kanten och 0 längre in
+    wgt.lvl = lvl;
+    if (!qn) return wgt;
+    // Ett avstånd åt gången närmast kanten, där randen ligger, och sedan två, som räcker och tar halva tiden.
+    const a = new Float32Array(n);
+    for (let d = 1; d <= D; d += d < SKIN_EDGE_RIM ? 1 : 2) {
+      const e = d < SKIN_EDGE_RIM ? d : d + 1;
+      for (let j = 0; j < n; j++) a[j] = lvl[j] >= d && lvl[j] <= e ? top[j] : -Infinity;
+      const grown = rankFilter(a, w, h, r, true);
+      for (let j = 0; j < n; j++) a[j] = lvl[j] >= d && lvl[j] <= e ? grown[j] : Infinity;
+      const along = rankFilter(a, w, h, r, false);
+      for (let j = 0; j < n; j++) {
+        if (lvl[j] < d || lvl[j] > e) continue;
+        // Hela vägen närmast kanten, och sedan gradvis tillbaka till stängningen.
+        wgt[j] = Math.min(1, (D + 1 - lvl[j]) / (D / 2 + 1));
+        if (along[j] < skin[j]) skin[j] -= wgt[j] * (skin[j] - along[j]);
+      }
+    }
+    return wgt;
   }
 
   /* Värdet som andelen q av pixlarna innanför ringen ligger under. Var tredje pixel räcker. */
@@ -1843,6 +2140,354 @@ window.TryonEngine = (() => {
   }
 
   /*
+   * Kroppen i fotot, så att motivet klipps där kroppen tar slut, som en riktig tatuering som går runt armen.
+   * Räknas en gång per foto, i låg upplösning:
+   * 1. Hudens färg lärs från fotot: medianen av färgtonen (Cb och Cr) bland pixlar som isSkin tar för hud, och
+   *    spridningen kring den. Ett brett hudintervall tog med exempelfotots krämvita bakgrund, som fyllde mest. Färgtonen är densamma i skugga och i ljus, och den skiljer hud från krämvitt,
+   *    grått och svart. Brunt trä och läder har samma ton som hud och räknas som kropp, och då klipps inget där.
+   * 2. Hud är pixlar nära den tonen. Det som inte är hud men omges av den (tatueringar, hår, skuggor, smycken)
+   *    blir kropp genom en stängning och genom att hålen fylls.
+   * 3. Kroppen delas i sammanhängande delar, och motivet klipps mot den del som dess mittpunkt ligger på.
+   * null betyder att inget klipps: för lite hud i fotot för att lita på.
+   */
+  const bodies = new WeakMap();
+  function bodyOf(photo) {
+    if (!bodies.has(photo)) bodies.set(photo, findBody(photo));
+    return bodies.get(photo);
+  }
+
+  function findBody(photo) {
+    const k = Math.min(1, BODY_RES / Math.max(photo.width, photo.height));
+    const w = Math.max(8, Math.round(photo.width * k));
+    const h = Math.max(8, Math.round(photo.height * k));
+    const n = w * h;
+    const x = newCanvas(w, h).getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(photo, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    const Y = new Float32Array(n);
+    const Cb = new Float32Array(n);
+    const Cr = new Float32Array(n);
+    const cbs = [];
+    const crs = [];
+    for (let p = 0, i = 0; p < n; p++, i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      Y[p] = 0.299 * r + 0.587 * g + 0.114 * b;
+      Cb[p] = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b;
+      Cr[p] = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b;
+      if (Y[p] > 40 && isSkin(d, i)) { cbs.push(Cb[p]); crs.push(Cr[p]); }
+    }
+    if (cbs.length < n * BODY_MIN) return null;
+    // Medianen av ett urval räcker: ett 12 MP-foto med mycket hud har annars hundratusen värden att sortera.
+    const med = (a) => { const st = Math.ceil(a.length / 20000); const v = st > 1 ? a.filter((_, i) => i % st === 0) : a; return Float32Array.from(v).sort()[v.length >> 1]; };
+    const mCb = med(cbs);
+    const mCr = med(crs);
+    const sCb = Math.max(BODY_SPREAD_MIN, 1.4826 * med(cbs.map((v) => Math.abs(v - mCb))));
+    const sCr = Math.max(BODY_SPREAD_MIN, 1.4826 * med(crs.map((v) => Math.abs(v - mCr))));
+    let skin = new Uint8Array(n);
+    for (let p = 0; p < n; p++) {
+      const a = (Cb[p] - mCb) / sCb;
+      const b = (Cr[p] - mCr) / sCr;
+      if (Y[p] > 25 && a * a + b * b <= BODY_DIST * BODY_DIST) skin[p] = 255;
+    }
+    // Stängning: smala glipor i huden (linjer, hår, porer, en tatuerings kant) blir kropp.
+    const r = Math.max(2, Math.round(Math.max(w, h) * BODY_CLOSE));
+    skin = rankFilter(rankFilter(skin, w, h, r, true), w, h, r, false);
+    // Hålen: det som inte når bildens kant utan att passera huden.
+    const out = new Uint8Array(n);
+    const q = new Int32Array(n);
+    let qn = 0;
+    const visit = (p) => { if (!skin[p] && !out[p]) { out[p] = 1; q[qn++] = p; } };
+    for (let xx = 0; xx < w; xx++) { visit(xx); visit((h - 1) * w + xx); }
+    for (let y = 0; y < h; y++) { visit(y * w); visit(y * w + w - 1); }
+    for (let i = 0; i < qn; i++) {
+      const p = q[i];
+      const xx = p % w;
+      if (xx > 0) visit(p - 1);
+      if (xx < w - 1) visit(p + 1);
+      if (p >= w) visit(p - w);
+      if (p + w < n) visit(p + w);
+    }
+    // Delarna av kroppen.
+    const lab = new Int32Array(n).fill(-1);
+    const sizes = [];
+    for (let s = 0; s < n; s++) {
+      if (out[s] || lab[s] >= 0) continue;
+      const id = sizes.length;
+      qn = 0;
+      q[qn++] = s;
+      lab[s] = id;
+      for (let i = 0; i < qn; i++) {
+        const p = q[i];
+        const xx = p % w;
+        for (const t of [xx > 0 ? p - 1 : -1, xx < w - 1 ? p + 1 : -1, p - w, p + w]) {
+          if (t >= 0 && t < n && !out[t] && lab[t] < 0) { lab[t] = id; q[qn++] = t; }
+        }
+      }
+      sizes.push(qn);
+    }
+    return { w, h, lab, sizes, masks: new Map() };
+  }
+
+  /*
+   * Masken för den del av kroppen som punkten (andelar av fotot) ligger på, som en bild med mjuk kant, eller
+   * null när inget ska klippas: ingen kropp hittad, punkten ligger utanför kroppen, delen är för liten för att
+   * vara en kroppsdel, eller kroppen fyller nästan hela fotot.
+   */
+  function bodyMaskAt(photo, px, py) {
+    const b = bodyOf(photo);
+    if (!b) return null;
+    const { w, h, lab, sizes } = b;
+    const id = lab[clamp(Math.floor(py * h), 0, h - 1) * w + clamp(Math.floor(px * w), 0, w - 1)];
+    if (id < 0 || sizes[id] < w * h * BODY_MIN || sizes[id] > w * h * 0.97) return null;
+    let c = b.masks.get(id);
+    if (!c) {
+      const a = new Float32Array(w * h);
+      for (let p = 0; p < a.length; p++) a[p] = lab[p] === id ? 255 : 0;
+      const soft = boxBlur(a, w, h, 1);
+      c = newCanvas(w, h);
+      const cx = c.getContext('2d');
+      const img = cx.createImageData(w, h);
+      for (let p = 0; p < soft.length; p++) img.data[p * 4 + 3] = soft[p];
+      cx.putImageData(img, 0, 0);
+      b.masks.set(id, c);
+    }
+    return c;
+  }
+
+  /*
+   * Armen (eller benet, halsen) under punkten px, py (andelar av fotot), så att motivet kan böjas runt den.
+   * Räknas i kroppens låga upplösning och sparas per punkt:
+   * 1. Tvärriktningen är den kortaste kordan genom punkten inom kroppsdelen (strålar var tredje grad), och armen
+   *    går vinkelrätt mot den.
+   * 2. Per rad längs armen ger ett tvärsnitt vänster och höger kant, alltså mitten c och radien R. En linje
+   *    genom mitten justerar riktningen en gång, så att en arm på snedden följs.
+   * 3. Rader som når fotots kant, ligger utanför delen eller är mer än dubbelt så breda som vanligt (en hand,
+   *    en axel) fylls från grannarna, och allt jämnas ut.
+   * null när det inte går att böja: ingen kropp, tvärsnittet vid punkten når fotots kant, delen är inte avlång
+   * (kortare än BEND_LONG gånger bredden, utan att fortsätta utanför fotot), eller den ser inte ut som en arm:
+   * mer än BEND_PART_MAX av fotot (då har tröjan eller bakgrunden hudens ton och räknats med) eller för få
+   * tvärsnitt nära punkten som hittar båda kanterna. Hellre platt än böjt åt fel håll.
+   */
+  function armAt(photo, px, py) {
+    const b = bodyOf(photo);
+    if (!b) return null;
+    const { w, h, lab, sizes } = b;
+    const X = clamp(Math.floor(px * w), 0, w - 1);
+    const Y = clamp(Math.floor(py * h), 0, h - 1);
+    const id = lab[Y * w + X];
+    if (id < 0 || sizes[id] < w * h * BODY_MIN || sizes[id] > w * h * BEND_PART_MAX) return null;
+    if (!b.arms) b.arms = new Map();
+    const key = Y * w + X;
+    if (!b.arms.has(key)) b.arms.set(key, findArm(b, id, X + 0.5, Y + 0.5));
+    return b.arms.get(key);
+  }
+
+  function findArm(b, id, X, Y) {
+    const { w, h, lab } = b;
+    const inPart = (x, y) => {
+      const xi = Math.floor(x);
+      const yi = Math.floor(y);
+      if (xi < 0 || yi < 0 || xi >= w || yi >= h) return -1;
+      return lab[yi * w + xi] === id ? 1 : 0;
+    };
+    const far = w + h;
+    // Hur långt från (x, y) i riktningen (dx, dy) innan delen tar slut, och om det var fotots kant.
+    const walk = (x, y, dx, dy) => {
+      for (let t = 0; t < far; t += 0.5) {
+        const s = inPart(x + dx * t, y + dy * t);
+        if (s !== 1) return { d: t, edge: s < 0 };
+      }
+      return { d: far, edge: true };
+    };
+    let best = null;
+    for (let deg = 0; deg < 180; deg += 3) {
+      const a = (deg * Math.PI) / 180;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      const p = walk(X, Y, dx, dy);
+      const q = walk(X, Y, -dx, -dy);
+      if (!best || p.d + q.d < best.len) best = { len: p.d + q.d, edge: p.edge || q.edge, a };
+    }
+    if (!best || best.edge) return null;
+    let cx = Math.cos(best.a);
+    let cy = Math.sin(best.a);
+    let ax = -cy;
+    let ay = cx;
+    const up = walk(X, Y, ax, ay);
+    const down = walk(X, Y, -ax, -ay);
+    if (!up.edge && !down.edge && up.d + down.d < best.len * BEND_LONG) return null;
+    const v0 = -Math.ceil(down.d);
+    const n = Math.ceil(up.d) - v0 + 1;
+    const rows = () => {
+      const c = new Float32Array(n);
+      const R = new Float32Array(n);
+      const ok = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const v = v0 + i;
+        const qx = X + v * ax;
+        const qy = Y + v * ay;
+        if (inPart(qx, qy) !== 1) continue;
+        const l = walk(qx, qy, -cx, -cy);
+        const r = walk(qx, qy, cx, cy);
+        if (l.edge || r.edge) continue;
+        c[i] = (r.d - l.d) / 2;
+        R[i] = (r.d + l.d) / 2;
+        ok[i] = 1;
+      }
+      return { c, R, ok };
+    };
+    let g = rows();
+    // Riktningen en gång till: en linje genom mitten nära punkten.
+    let sv = 0, sc = 0, svv = 0, svc = 0, sn = 0;
+    for (let i = 0; i < n; i++) {
+      const v = v0 + i;
+      if (!g.ok[i] || Math.abs(v) > best.len * 2) continue;
+      sv += v; sc += g.c[i]; svv += v * v; svc += v * g.c[i]; sn++;
+    }
+    if (sn >= 5 && sn * svv - sv * sv > 0) {
+      const slope = (sn * svc - sv * sc) / (sn * svv - sv * sv);
+      const L = Math.hypot(1, slope);
+      ax = (ax + slope * cx) / L;
+      ay = (ay + slope * cy) / L;
+      cx = ay;
+      cy = -ax;
+      g = rows();
+    }
+    const at = n ? -v0 : 0;
+    if (!g.ok[at]) return null;
+    let near = 0;
+    let found = 0;
+    for (let i = Math.max(0, at - Math.round(best.len)); i <= Math.min(n - 1, at + Math.round(best.len)); i++) { near++; found += g.ok[i]; }
+    if (found < near * BEND_ROWS) return null;
+    // Rader som saknas eller är för breda fylls från grannarna.
+    const Rs = [];
+    for (let i = 0; i < n; i++) if (g.ok[i]) Rs.push(g.R[i]);
+    const med = Float32Array.from(Rs).sort()[Rs.length >> 1];
+    for (let i = 0; i < n; i++) if (g.ok[i] && g.R[i] > med * 2) g.ok[i] = 0;
+    const fill = (a) => {
+      let last = -1;
+      for (let i = 0; i < n; i++) {
+        if (!g.ok[i]) continue;
+        if (last < 0) for (let k = 0; k < i; k++) a[k] = a[i];
+        else for (let k = last + 1; k < i; k++) a[k] = a[last] + ((a[i] - a[last]) * (k - last)) / (i - last);
+        last = i;
+      }
+      for (let k = last + 1; k < n; k++) a[k] = a[last];
+    };
+    fill(g.c);
+    fill(g.R);
+    const r = Math.max(1, Math.round(med / 2));
+    const smooth = (a) => {
+      const o = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        let s = 0;
+        let k = 0;
+        for (let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) { s += a[j]; k++; }
+        o[i] = s / k;
+      }
+      return o;
+    };
+    return { w, h, x: X, y: Y, ax, ay, cx, cy, v0, n, c: smooth(g.c), R: smooth(g.R) };
+  }
+
+  /*
+   * Motivets lager (bläcket och det vita) böjda runt armen, i motivets storlek på skärmen. Motivet läggs på
+   * armen som en dekal: mitten ligger kvar, och en punkt som ligger d från mitten tvärs över armen hamnar en
+   * båglängd d bort runt armen. En punkt på avståndet u från armens mitt ligger på vinkeln asin(u / R), så den
+   * hämtas från d = R · (asin(u / R) − asin(u0 / R)) från motivets mitt, där u0 är motivets mitt. Längs armen
+   * ändras inget. Det som hamnar bakom armen (|u| ≥ R) blir tomt. Böjs en gång per placering och sparas på m,
+   * så att rodnaden, hudens struktur och nästa ritning på samma plats bara ritar de färdiga lagren.
+   */
+  function bendLayers(m, layers, arm, pl, W, H, w, hgt) {
+    const BW = Math.max(1, Math.round(w));
+    const BH = Math.max(1, Math.round(hgt));
+    const key = `${pl.x},${pl.y},${pl.rot},${pl.flip ? 1 : 0},${BW},${BH},${W},${H}`;
+    const c = m.bent;
+    if (c && c.layers === layers && c.arm === arm && c.key === key) return c.out;
+    if (c) { release(c.out.art); release(c.out.white); }
+    const flat = (src) => {
+      const t = newCanvas(BW, BH);
+      const x = t.getContext('2d', { willReadFrequently: true });
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(src, 0, 0, BW, BH);
+      const d = x.getImageData(0, 0, BW, BH).data;
+      release(t);
+      return d;
+    };
+    const srcs = [flat(layers.art), layers.white ? flat(layers.white) : null];
+    const outs = srcs.map((d) => d && new ImageData(BW, BH));
+    const sx = W / arm.w;
+    const sy = H / arm.h;
+    const a = (pl.rot * Math.PI) / 180;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const fl = pl.flip ? -1 : 1;
+    const kx = w / BW;
+    const ky = hgt / BH;
+    const Cx = pl.x * W;
+    const Cy = pl.y * H;
+    // Motivets mitt tvärs över armen, räknat från linjen genom armens punkt (låg upplösning).
+    const pu = (Cx / sx - arm.x) * arm.cx + (Cy / sy - arm.y) * arm.cy;
+    for (let j = 0; j < BH; j++) {
+      const ly = (j + 0.5 - BH / 2) * ky;
+      for (let i = 0; i < BW; i++) {
+        // Pixeln i motivet, i fotot och i armens låga upplösning.
+        const lx = (i + 0.5 - BW / 2) * kx * fl;
+        const X = (Cx + lx * cos - ly * sin) / sx - arm.x;
+        const Y = (Cy + lx * sin + ly * cos) / sy - arm.y;
+        const v = X * arm.ax + Y * arm.ay;
+        const t = clamp(v - arm.v0, 0, arm.n - 1);
+        const k0 = Math.floor(t);
+        const k1 = Math.min(arm.n - 1, k0 + 1);
+        const f = t - k0;
+        const cc = arm.c[k0] * (1 - f) + arm.c[k1] * f;
+        const R = arm.R[k0] * (1 - f) + arm.R[k1] * f;
+        const u = X * arm.cx + Y * arm.cy - cc;
+        if (Math.abs(u) >= R) continue;
+        const u0 = clamp(pu - cc, -0.97 * R, 0.97 * R);
+        const su = pu + R * (Math.asin(u / R) - Math.asin(u0 / R));
+        // Varifrån i fotot, och tillbaka till motivets pixlar.
+        const dx = (arm.x + v * arm.ax + su * arm.cx) * sx - Cx;
+        const dy = (arm.y + v * arm.ay + su * arm.cy) * sy - Cy;
+        const si = ((dx * cos + dy * sin) * fl) / kx + BW / 2 - 0.5;
+        const sj = (-dx * sin + dy * cos) / ky + BH / 2 - 0.5;
+        const xi = Math.floor(si);
+        const yi = Math.floor(sj);
+        const fx = si - xi;
+        const fy = sj - yi;
+        const o = (j * BW + i) * 4;
+        for (let L = 0; L < 2; L++) {
+          const d = srcs[L];
+          if (!d) continue;
+          let r = 0, g = 0, b = 0, al = 0;
+          for (let k = 0; k < 4; k++) {
+            const xx = xi + (k & 1);
+            const yy = yi + (k >> 1);
+            if (xx < 0 || yy < 0 || xx >= BW || yy >= BH) continue;
+            const q = (yy * BW + xx) * 4;
+            if (!d[q + 3]) continue;
+            const wt = (k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy) * d[q + 3];
+            r += d[q] * wt; g += d[q + 1] * wt; b += d[q + 2] * wt; al += wt;
+          }
+          if (al <= 0) continue;
+          const e = outs[L].data;
+          e[o] = r / al; e[o + 1] = g / al; e[o + 2] = b / al; e[o + 3] = al;
+        }
+      }
+    }
+    const toCanvas = (img) => {
+      if (!img) return null;
+      const t = newCanvas(BW, BH);
+      t.getContext('2d').putImageData(img, 0, 0);
+      return t;
+    };
+    const out = { art: toCanvas(outs[0]), white: toCanvas(outs[1]) };
+    m.bent = { layers, arm, key, out };
+    return out;
+  }
+
+  /*
    * Hudens ljusa struktur som gråskala, svart där det inte finns någon: ljusa porkanter, ljust hår och små
    * glansprickar (ljusare än en lätt suddig kopia av fotot) plus glans (ljusare än en mycket suddig kopia).
    * Det är bara det ljusa som behövs. Glans ligger ovanpå huden, så multiply släcker den över mörkt bläck,
@@ -1953,16 +2598,24 @@ window.TryonEngine = (() => {
    * i något) ritar de tunna linjerna som de räknades senast och hoppar över hudens struktur, som kommer tillbaka
    * när kunden släpper. moving (medan motivet flyttas, nyps eller vrids) lägger dessutom på motivet som en enda
    * färdig bild (spriteFor). Den blir en aning mjukare vid vridning, vilket inte syns medan motivet rör sig.
+   * Med skin klipps motivet där kroppen i fotot tar slut (bodyMaskAt), som en tatuering som går runt armen,
+   * och böjs runt armen (armAt, bendLayers). fx.clip === false stänger av båda, fx.bend === false bara böjningen.
    */
   function drawMotif(c2d, m, o, pl, W, H, fx = {}) {
     const clean = buildClean(m, o);
     const w = pl.scale * W;
     const hgt = (w * clean.art.height) / clean.art.width;
     const layers = fx.fast && m.bold && m.bold.src === clean ? m.bold.out : boldFor(m, o, w / clean.art.width, W, H);
-    const { art, white } = layers;
+    let { art, white } = layers;
     const multiply = fx.multiply !== false;
     const redBlur = multiply ? Math.max(W, H) * FRESH_RED_BLUR : 0;
-    if (fx.moving) {
+    const mask = fx.skin && fx.clip !== false ? bodyMaskAt(fx.skin, pl.x, pl.y) : null;
+    // Och böjs runt armen, när kroppsdelen är avlång (armAt). fx.bend === false stänger av bara böjningen.
+    // Inte medan motivet flyttas, eftersom lagren böjs om för varje ny plats. Det kommer när kunden släpper.
+    const arm = mask && fx.bend !== false && !fx.moving ? armAt(fx.skin, pl.x, pl.y) : null;
+    const drawn = arm ? bendLayers(m, layers, arm, pl, W, H, w, hgt) : layers;
+    ({ art, white } = drawn);
+    if (fx.moving && !mask) {
       drawSprite(c2d, spriteFor(m, layers, w, hgt, redBlur, pl.opacity, multiply), pl, W, H, w);
       return { w, h: hgt };
     }
@@ -1979,9 +2632,21 @@ window.TryonEngine = (() => {
 
     const L = layerFor(W, H);
     const lx = L.getContext('2d');
+    // Det utanför kroppen tas bort ur lagret, med maskens mjuka kant.
+    const clip = () => {
+      if (!mask) return;
+      const kx = mask.width / W;
+      const ky = mask.height / H;
+      lx.save();
+      lx.globalCompositeOperation = 'destination-in';
+      lx.imageSmoothingQuality = 'high';
+      lx.drawImage(mask, x0 * kx, y0 * ky, bw * kx, bh * ky, x0, y0, bw, bh);
+      lx.restore();
+    };
     const paint = (c, blur = 0) => {
       lx.clearRect(x0, y0, bw, bh);
       placeOn(lx, c, pl, W, H, w, hgt, blur);
+      clip();
     };
     // Byter färgen i lagret mot fill (en färg eller en bild), men behåller formen. Bara inom motivets ruta.
     const recolor = (fill) => {
@@ -1999,6 +2664,32 @@ window.TryonEngine = (() => {
       c2d.drawImage(L, x0, y0, bw, bh, x0, y0, bw, bh);
     };
 
+    if (fx.moving) {
+      // Den färdiga bilden, klippt i lagret. Bläcket är bakat på vitt och läggs på med multiply, så det vita
+      // runt motivet syns inte. Vitt bläck läggs på för sig.
+      const sp = spriteFor(m, layers, w, hgt, redBlur, pl.opacity, multiply);
+      const stamp = (c) => {
+        lx.clearRect(x0, y0, bw, bh);
+        lx.save();
+        lx.translate(pl.x * W, pl.y * H);
+        lx.rotate(a);
+        if (pl.flip) lx.scale(-1, 1);
+        lx.scale(w / sp.w, w / sp.w);
+        lx.drawImage(c, -c.width / 2, -c.height / 2);
+        lx.restore();
+        clip();
+      };
+      c2d.save();
+      stamp(sp.ink);
+      put(sp.multiply ? 'multiply' : 'source-over', 1);
+      if (sp.white) {
+        stamp(sp.white);
+        put('source-over', 1);
+      }
+      c2d.restore();
+      return { w, h: hgt };
+    }
+
     c2d.save();
     if (redBlur) {
       // Rodnaden: motivets form, mycket suddig och röd, läggs på huden före bläcket.
@@ -2014,7 +2705,7 @@ window.TryonEngine = (() => {
     }
     if (fx.skin && !fx.fast) {
       // Hudens ljusa struktur, bara där bläcket döljer den, läggs på med screen, som bara kan göra ljusare.
-      paint(shadeOf(layers));
+      paint(shadeOf(drawn));
       const D = skinDetail(fx.skin);
       const kx = D.width / W;
       const ky = D.height / H;
@@ -2362,7 +3053,7 @@ window.TryonEngine = (() => {
 
   return {
     newCanvas, fileToCanvas, thumbOf, tileOf, trimAlpha, splitParts, isSheet, newMotif, unevenLight, buildClean, skinDetail, autoPrepare, autoExposure,
-    ringMotif, drawMotif, drawFrame, viewSize, drawMotifView, drawRingView,
+    ringMotif, dropBackground, bodyOf, bodyMaskAt, armAt, drawMotif, drawFrame, viewSize, drawMotifView, drawRingView,
     boxOf, pushUndo, undo, redo, reset, paintErase, applyCrop, toggleWhite, findWhite, motifState, restoreMotif, release,
   };
 })();
