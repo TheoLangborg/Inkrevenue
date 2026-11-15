@@ -42,6 +42,21 @@ window.TryonEngine = (() => {
   const BG_SEED_L = 24; // och så här mörka. Bakgrunden vid ringen låg på 0–24 i portföljfotona, så en ring som
   // skär genom grå skuggning eller mörkgrått bläck tar inte bort det. Kolsvart bläck som ringen skär genom kan försvinna.
   const BG_STEP = 1.5; // ett steg får vara så här mycket ljusare än bakgrunden hittills, plus mer för brus
+  const EDGE_FAR = 0.08; // kortkanter (dropEdgeLines): så här nära bildens kant, i andel av kortaste sidan
+  const EDGE_THIN = 0.022; // på nästan samma avstånd från kanten: 90 procent av linjen inom så här mycket från en rät linje
+  const EDGE_LONG = 0.1; // och minst så här lång
+  const EDGE_STROKE = 0.006; // och ett streck: på varje ställe högst så här tjockt tvärs över (medianen)
+  const EDGE_TILT = 0.12; // och högst så här sned (ungefär 7 grader)
+  const EDGE_GAP = 6; // glipor i en svag kant, i pixlar
+  const BG_HUE_C = 14; // ljus eller färgad bakgrund (otherHue): rutor med minst så här mycket färg har en färgton
+  const BG_HUE_SKIN = [0, 50]; // bara när huden i mitten av ringen har en vanlig hudton, i grader (portföljen: 14–37)
+  const BG_HUE_AWAY = 16; // bakgrund: färgtonen så här många grader gulare, grönare eller blåare än huden (dubbelt åt rött)
+  const BG_HUE_PAPER = 9; // eller så här många grader gulare, om rutan är ljusare än huden
+  const BG_HUE_FLAT = 4; // och så här slät (papper)
+  const BG_HUE_STEP = 10; // ett steg får skilja så här många grader från bakgrunden hittills
+  const BG_HUE_SMOOTH = 14; // och rutan vara så här slät
+  const BG_HUE_MAX = 0.5; // tar bakgrunden mer än så här mycket av ringen var det ett färgstick, inte bakgrund
+  const BG_HUE_OPEN = 0.012; // bakgrunden är minst dubbelt så bred som så här mycket av utsnittets längsta sida
   const BG_PART = 0.2; // delar av kroppen mindre än så här mycket av den största är lösa öar
   const BG_EDGE = 0.006; // kroppen krymper så här mycket av utsnittets längsta sida mot bakgrunden
   // Motivet klipps där kroppen i fotot tar slut (bodyOf).
@@ -372,11 +387,14 @@ window.TryonEngine = (() => {
    * photo är bilden som den laddades in, för Ringa in. orig är motivet efter automatiken. src är det beskurna,
    * erase det suddade och ink de vita ytor som är vitt bläck. shade är masken för hudstrukturen.
    * ring är den senaste inringningen, i fotots pixlar.
+   * frame är grundbilden, ringens utsnitt eller hela fotot, och at och origAt är var src och orig ligger i den.
+   * oAuto är de automatiska inställningarna. De behövs för att spara ändringarna (editsOf).
    */
   function newMotif(name, c) {
     return {
       name, thumb: thumbOf(c, 128, true), hasAlpha: hasAlpha(c), photo: c, ring: null,
       orig: c, src: c, erase: null, ink: null, undo: [], redo: [], rev: 0, eraseRev: 0,
+      frame: { w: c.width, h: c.height }, at: { x: 0, y: 0 }, origAt: { x: 0, y: 0 }, oAuto: null,
       wp: null, wpSrc: null, grid: null, gridSrc: null, pre: null, preKey: '', base: null, baseKey: '', out: null, outKey: '', bold: null,
       sprite: null, bent: null, // bent: lagren böjda runt armen för den senaste placeringen (bendLayers)
       inverted: false, // vitt på svart: ljusheten är vänd i orig och src, men inte i photo
@@ -830,6 +848,7 @@ window.TryonEngine = (() => {
     if (area > W * H * 0.9 || !applyCrop(m, box)) return false;
     m.undo = [];
     m.orig = m.src;
+    m.origAt = m.at;
     return true;
   }
 
@@ -1150,6 +1169,7 @@ window.TryonEngine = (() => {
     if (!applyCrop(m, { x0: (x0 - pad) / lr.k, y0: (y0 - pad) / lr.k, x1: (x1 + 1 + pad) / lr.k, y1: (y1 + 1 + pad) / lr.k })) changed(m);
     m.undo = [];
     m.orig = m.src;
+    m.origAt = m.at;
     return photo;
   }
 
@@ -1247,8 +1267,152 @@ window.TryonEngine = (() => {
       else if (!(onWhite && isWhite(lr, region))) paper = isolatePaper(m, lr, region, onWhite);
     }
     const o = settingsFor(m, paper);
+    if (!m.hasAlpha && !m.warning) dropEdgeLines(m, o);
     if (!autoTrim(m, o) && !m.warning && !hasInk(m, o)) m.warning = 'empty';
+    m.oAuto = { ...o };
     return o;
+  }
+
+  /*
+   * Kortkanter: på gamla flash-kort och skannade ark blir kortets kant kvar som en tunn linje (akvarell-03, -05,
+   * blyerts-01), och då beskärs motivet inte heller till designen. Kanten kan ligga en bit in i bilden, med
+   * bakgrund bakom kortet som blivit vit, och en svag kant bryts upp i bitar. Bläck nära bildens kant (EDGE_FAR) som
+   * ligger på nästan samma avstånd från kanten hela vägen (rakt och parallellt med den, också runt ett hörn), är
+   * långt och inte fortsätter in mot mitten, blir papper. Bitar med glipor upp till EDGE_GAP pixlar räknas ihop.
+   * Det som fortsätter in mot designen, och allt som buktar, blir kvar.
+   */
+  function dropEdgeLines(m, o) {
+    const { art } = buildClean(m, o);
+    const W = art.width;
+    const H = art.height;
+    const a = art.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    const N = W * H;
+    const S = Math.min(W, H);
+    const far = Math.round(S * EDGE_FAR);
+    const thin = Math.max(4, Math.round(S * EDGE_THIN));
+    const stroke = Math.max(3, Math.round(S * EDGE_STROKE));
+    const G = EDGE_GAP;
+    const depthOf = (p) => { const x = p % W; const y = (p - x) / W; return Math.min(x, y, W - 1 - x, H - 1 - y); };
+    const ink = new Uint8Array(N);
+    for (let p = 0; p < N; p++) ink[p] = a[p * 4 + 3] > 16 ? 255 : 0;
+    // Glipor upp till G pixlar sluts genom att masken vidgas en gång. Delarna söks i den vidgade masken, men bara
+    // bläcket i dem mäts och tas bort.
+    const wide = rankFilter(ink, W, H, Math.ceil(G / 2), true);
+    const seen = new Uint8Array(N);
+    const q = new Int32Array(N);
+    const drop = [];
+    for (let s = 0; s < N; s++) {
+      if (!ink[s] || seen[s] || depthOf(s) > far) continue;
+      let qn = 0;
+      q[qn++] = s;
+      seen[s] = 1;
+      let inward = false;
+      for (let k = 0; k < qn; k++) {
+        const p = q[k];
+        const x = p % W;
+        for (const t of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W, x > 0 ? p - W - 1 : -1, x < W - 1 ? p - W + 1 : -1, x > 0 ? p + W - 1 : -1, x < W - 1 ? p + W + 1 : -1]) {
+          if (t < 0 || t >= N || !wide[t] || seen[t]) continue;
+          if (depthOf(t) > far) { inward = true; continue; }
+          seen[t] = 1;
+          q[qn++] = t;
+        }
+      }
+      // Bläcket i delen.
+      let m2 = 0;
+      let x0 = W, x1 = -1, y0 = H, y1 = -1;
+      for (let k = 0; k < qn; k++) {
+        const p = q[k];
+        if (!ink[p]) continue;
+        q[m2++] = p;
+        const x = p % W;
+        const y = (p - x) / W;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      qn = m2;
+      if (inward || Math.max(x1 - x0 + 1, y1 - y0 + 1) < S * EDGE_LONG) continue;
+      // Per sida en rät linje genom avståndet till sidan: kortet kan ligga lite snett, och runt ett hörn ligger
+      // kanterna olika långt in. Hörnen själva, där två sidor är nära, räknas inte.
+      const bySide = [[], [], [], []];
+      for (let k = 0; k < qn; k++) {
+        const p = q[k];
+        const x = p % W;
+        const y = (p - x) / W;
+        const d = [x, y, W - 1 - x, H - 1 - y];
+        let side = -1;
+        let near = 0;
+        for (let i = 0; i < 4; i++) if (d[i] <= far) { near++; side = i; }
+        if (near === 1) bySide[side].push(side % 2 ? x : y, d[side]);
+      }
+      const straight = bySide.every((pts) => {
+        const n = pts.length / 2;
+        if (n < Math.max(20, qn * 0.1)) return true;
+        let su = 0, sd = 0, suu = 0, sud = 0;
+        for (let i = 0; i < pts.length; i += 2) { su += pts[i]; sd += pts[i + 1]; suu += pts[i] * pts[i]; sud += pts[i] * pts[i + 1]; }
+        const den = n * suu - su * su;
+        const b = den ? (n * sud - su * sd) / den : 0;
+        const c = (sd - b * su) / n;
+        if (Math.abs(b) > EDGE_TILT) return false;
+        const r = new Float32Array(n);
+        for (let i = 0; i < n; i++) r[i] = pts[i * 2 + 1] - c - b * pts[i * 2];
+        r.sort();
+        if (r[Math.floor(n * 0.95)] - r[Math.floor(n * 0.05)] > thin) return false;
+        // Ett streck, inte text: på varje ställe längs sidan är det smalt tvärs över (medianen), medan bokstäver
+        // är högre än så. Annars försvann signaturer och anteckningar nära kanten (rutat-04, skissbok-01).
+        const lo = new Map();
+        const hi = new Map();
+        for (let i = 0; i < pts.length; i += 2) {
+          const u = pts[i];
+          const v = pts[i + 1];
+          if (!lo.has(u) || v < lo.get(u)) lo.set(u, v);
+          if (!hi.has(u) || v > hi.get(u)) hi.set(u, v);
+        }
+        const spans = [...lo.keys()].map((u) => hi.get(u) - lo.get(u) + 1).sort((u, v) => u - v);
+        return spans[spans.length >> 1] <= stroke;
+      });
+      if (straight) drop.push(q.slice(0, qn));
+    }
+    if (!drop.length) return 0;
+    // Pixlarna, och en pixel runt om, får papperets färg på stället. Vitt fungerar inte: pappret skattas med en
+    // hög percentil per ruta, och en vit linje gör pappret vitt där, så att fläckar bredvid blev bläck (akvarell-04).
+    const mark = new Uint8Array(N);
+    for (const px of drop) {
+      for (const p of px) {
+        const x = p % W;
+        const y = (p - x) / W;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            const yy = y + dy;
+            if (xx >= 0 && yy >= 0 && xx < W && yy < H) mark[yy * W + xx] = 1;
+          }
+        }
+      }
+    }
+    const grid = o.flatten ? paperGridFor(m) : null;
+    const wp = grid ? null : whitePointFor(m) || [255, 255, 255];
+    const row = new Float32Array(W * 3);
+    const out = newCanvas(W, H);
+    const ox = out.getContext('2d', { willReadFrequently: true });
+    ox.drawImage(m.src, 0, 0);
+    const img = ox.getImageData(0, 0, W, H);
+    let n = 0;
+    for (let y = 0; y < H; y++) {
+      let has = false;
+      for (let x = 0; x < W && !has; x++) has = !!mark[y * W + x];
+      if (!has) continue;
+      if (grid) paperRow(grid, y, W, row);
+      for (let x = 0; x < W; x++) {
+        if (!mark[y * W + x]) continue;
+        const i = (y * W + x) * 4;
+        for (let k = 0; k < 3; k++) img.data[i + k] = grid ? row[x * 3 + k] : wp[k];
+        n++;
+      }
+    }
+    ox.putImageData(img, 0, 0);
+    m.src = out;
+    m.orig = out;
+    changed(m);
+    return n;
   }
 
   /* Rensningen för ett motiv på papper. paper: pappret är redan isolerat, så skuggor jämnas alltid ut. */
@@ -1449,7 +1613,7 @@ window.TryonEngine = (() => {
     if (m.inverted) invertLight(img.data); // vitt på svart, som när motivet lästes in
     // Bakgrunden först, så att bara kroppen eller pappret avgör om det är hud.
     const ringed = inside.slice();
-    const gone = dropBackground(img.data, inside, W, H);
+    const gone = dropBackground(img.data, inside, W, H, { b: bodyOf(photo), x0, y0, k, pw: photo.width, ph: photo.height });
     const skin = onSkin(img.data, inside);
     let cut = 0;
     // Utsnittets sidor som ligger vid fotots kant, där kroppen fortsätter utanför fotot.
@@ -1458,10 +1622,14 @@ window.TryonEngine = (() => {
     else fillPaper(crop, img.data, inside);
     cx.putImageData(img, 0, 0);
 
-    Object.assign(m, { src: crop, orig: crop, erase: null, ink: null, undo: [], redo: [], hasAlpha: false, warning: '', ring });
+    Object.assign(m, {
+      src: crop, orig: crop, erase: null, ink: null, undo: [], redo: [], hasAlpha: false, warning: '', ring,
+      frame: { w: W, h: H }, at: { x: 0, y: 0 }, origAt: { x: 0, y: 0 },
+    });
     changed(m);
     const o = skin ? { clean: true, cut, flatten: false, black: true } : settingsFor(m, true);
     if (!autoTrim(m, o) && !hasInk(m, o)) m.warning = 'empty';
+    m.oAuto = { ...o };
     return o;
   }
 
@@ -1506,8 +1674,9 @@ window.TryonEngine = (() => {
    *    blir kvar, så att två armar eller en arm och en hand går bra.
    * 3. Kanten i full upplösning: mörka pixlar i rutorna närmast bakgrunden som hänger ihop med den, så att
    *    ingen svart kontur blir kvar runt armen.
+   * body är kroppen i hela fotot (bodyOf) och var utsnittet ligger där, för ljus och färgad bakgrund (otherHue).
    */
-  function dropBackground(d, inside, W, H) {
+  function dropBackground(d, inside, W, H, body = null) {
     const f = Math.max(1, Math.round(Math.max(W, H) / BG_CELLS));
     const w = Math.ceil(W / f);
     const h = Math.ceil(H / f);
@@ -1585,6 +1754,13 @@ window.TryonEngine = (() => {
         q[qn++] = t;
       }
     }
+    const B = body && body.b;
+    const inBody = B ? (j) => {
+      const bx = Math.floor(((body.x0 + (((j % w) + 0.5) * f) / body.k) * B.w) / body.pw);
+      const by = Math.floor(((body.y0 + ((((j / w) | 0) + 0.5) * f) / body.k) * B.h) / body.ph);
+      return B.lab[clamp(by, 0, B.h - 1) * B.w + clamp(bx, 0, B.w - 1)] >= 0;
+    } : () => false;
+    otherHue(bg, cin, L, T, red, warmth, N, w, h, inBody);
 
     // 2. Det som är kvar av kroppen, i delar. De stora delarna stannar.
     const part = new Int32Array(n).fill(-1);
@@ -1664,6 +1840,98 @@ window.TryonEngine = (() => {
       from = end;
     }
     return removed;
+  }
+
+  /*
+   * Ljus eller färgad bakgrund innanför ringen (gult papper, en grön vägg), som rutor i bg. Från ringens kant genom
+   * rutor med en annan färgton än huden. Hudens färgton lärs i mitten av ringen, där det mest är kropp. Färgtonen
+   * ändras inte av skugga, så armens skuggade kant räknas fortfarande som hud. Grått och vitt har ingen färgton och
+   * tas inte här. Varje väg bär med sig bakgrundens färgton och ljushet, som i steg 1, så att den stannar vid
+   * armens kant också där en tatuering i en annan färg når kanten. En ruta i en helt annan färgton som ligger i
+   * kroppen (inBody) är en färgtatuering, till exempel gröna blad vid armbågen på sleeve-04, och inte bakgrund.
+   */
+  function otherHue(bg, cin, L, T, red, warmth, N, w, h, inBody) {
+    const n = w * h;
+    const hue = new Float32Array(n).fill(NaN);
+    for (let j = 0; j < n; j++) {
+      if (!cin[j]) continue;
+      const r = red[j] / N[j];
+      const b = r - warmth[j] / N[j];
+      const g = (L[j] - 0.299 * r - 0.114 * b) / 0.587;
+      if (Math.max(r, g, b) - Math.min(r, g, b) < BG_HUE_C) continue;
+      hue[j] = (Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180) / Math.PI;
+    }
+    // Avståndet till ringens kant, i rutor. Mitten är den inre hälften.
+    const dist = new Int32Array(n).fill(-1);
+    const q = new Int32Array(n);
+    let qn = 0;
+    for (let j = 0; j < n; j++) {
+      const x = j % w;
+      if (!cin[j]) { dist[j] = 0; q[qn++] = j; } else if (x === 0 || x === w - 1 || j < w || j >= n - w) { dist[j] = 1; q[qn++] = j; }
+    }
+    let maxD = 0;
+    for (let k = 0; k < qn; k++) {
+      const j = q[k];
+      const x = j % w;
+      maxD = Math.max(maxD, dist[j]);
+      for (const t of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) {
+        if (t >= 0 && t < n && dist[t] < 0) { dist[t] = dist[j] + 1; q[qn++] = t; }
+      }
+    }
+    const mid = [];
+    const midL = [];
+    for (let j = 0; j < n; j++) if (dist[j] * 2 >= maxD && !Number.isNaN(hue[j])) { mid.push(hue[j]); midL.push(L[j]); }
+    if (mid.length < 30) return 0;
+    const skin = Float32Array.from(mid).sort()[mid.length >> 1];
+    // I färgat ljus (lila klubbljus gav -57 grader på mork-hud-09) är hudens egen kant en annan färgton än mitten.
+    if (skin < BG_HUE_SKIN[0] || skin > BG_HUE_SKIN[1]) return 0;
+    const lit =Float32Array.from(midL).sort()[Math.floor(midL.length * 0.9)]; // den ljusa huden
+    // Papper kan ha nästan hudens färgton (gulaktigt kontra rödbrunt, 13 grader på 5282), men är då ljusare än
+    // den ljusaste huden och slätare än hud med tatuering.
+    const away = (j) => {
+      if (Number.isNaN(hue[j]) || bg[j] || !cin[j] || T[j] >= BG_HUE_SMOOTH) return false;
+      const dh = ((hue[j] - skin + 540) % 360) - 180;
+      if (dh > BG_HUE_PAPER && T[j] < BG_HUE_FLAT && L[j] > lit) return true; // papper, också där kroppen tog med det
+      return (dh > BG_HUE_AWAY || dh < -2 * BG_HUE_AWAY) && !inBody(j);
+    };
+    const near = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+    const refH = new Float32Array(n);
+    const refL = new Float32Array(n);
+    const seen = new Uint8Array(n);
+    qn = 0;
+    for (let j = 0; j < n; j++) {
+      if (dist[j] !== 1 || !away(j)) continue;
+      seen[j] = 1;
+      refH[j] = hue[j];
+      refL[j] = L[j];
+      q[qn++] = j;
+    }
+    for (let k = 0; k < qn; k++) {
+      const j = q[k];
+      const x = j % w;
+      for (const t of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) {
+        if (t < 0 || t >= n || seen[t] || !away(t) || near(hue[t], refH[j]) > BG_HUE_STEP || Math.abs(L[t] - refL[j]) > 0.25 * refL[j] + 8) continue;
+        seen[t] = 1;
+        refH[t] = hue[t] + 0.8 * (((refH[j] - hue[t] + 540) % 360) - 180);
+        refL[t] = refL[j] * 0.8 + L[t] * 0.2;
+        q[qn++] = t;
+      }
+    }
+    // Bakgrund är en yta, medan bläck i en annan färgton är streck: bara det som är kvar efter en öppning (krymp
+    // och väx tillbaka) räknas. Utan den försvann halva texten på mork-hud-09, där bläcket såg blått ut mot huden
+    // i lila ljus och strecken nådde ringens kant.
+    const mask = new Uint8Array(n);
+    for (let k = 0; k < qn; k++) mask[q[k]] = 255;
+    const r = Math.max(2, Math.round(Math.max(w, h) * BG_HUE_OPEN));
+    const open = rankFilter(rankFilter(mask, w, h, r, false), w, h, r, true);
+    let taken = 0;
+    for (let j = 0; j < n; j++) if (mask[j] && open[j]) taken++;
+    // Tar vägen med sig mer än halva ringen var det inte bakgrund utan ett färgstick över hela fotot.
+    let ring = 0;
+    for (let j = 0; j < n; j++) if (cin[j]) ring++;
+    if (taken > ring * BG_HUE_MAX) return 0;
+    for (let j = 0; j < n; j++) if (mask[j] && open[j]) bg[j] = 1;
+    return taken;
   }
 
   /* Det utanför ringen får pappersfärgen runt omkring, så att det försvinner med pappret. */
@@ -2898,7 +3166,7 @@ window.TryonEngine = (() => {
    * Det som ångrats går att göra om tills något nytt görs.
    */
   function pushUndo(m) {
-    m.undo.push({ src: m.src, erase: m.erase, ink: m.ink });
+    m.undo.push({ src: m.src, erase: m.erase, ink: m.ink, at: m.at });
     if (m.undo.length > UNDO_MAX) m.undo.shift();
     m.redo = [];
     detach(m);
@@ -2914,7 +3182,7 @@ window.TryonEngine = (() => {
 
   function swapUndo(m, from, to) {
     if (!from.length) return false;
-    to.push({ src: m.src, erase: m.erase, ink: m.ink });
+    to.push({ src: m.src, erase: m.erase, ink: m.ink, at: m.at });
     Object.assign(m, from.pop());
     changed(m);
     return true;
@@ -2922,8 +3190,8 @@ window.TryonEngine = (() => {
 
   /* Motivets innehåll, för ångra i kundvyn: referenser, inga kopior (se pushUndo). */
   function motifState(m) {
-    const { src, orig, erase, ink, hasAlpha, warning, ring } = m;
-    return { src, orig, erase, ink, undo: m.undo.slice(), hasAlpha, warning, ring };
+    const { src, orig, erase, ink, hasAlpha, warning, ring, frame, at, origAt, oAuto } = m;
+    return { src, orig, erase, ink, undo: m.undo.slice(), hasAlpha, warning, ring, frame, at, origAt, oAuto };
   }
 
   function restoreMotif(m, state) {
@@ -2943,7 +3211,7 @@ window.TryonEngine = (() => {
   function reset(m) {
     if (m.src === m.orig && !m.erase && !m.ink) return false;
     pushUndo(m);
-    Object.assign(m, { src: m.orig, erase: null, ink: null });
+    Object.assign(m, { src: m.orig, erase: null, ink: null, at: m.origAt });
     changed(m);
     return true;
   }
@@ -2973,6 +3241,7 @@ window.TryonEngine = (() => {
     const hh = clamp(Math.ceil(r.y1), 0, H) - y0;
     if (w < 8 || hh < 8 || (w === W && hh === H)) return false;
     pushUndo(m);
+    m.at = { x: m.at.x + x0, y: m.at.y + y0 };
     const crop = (c) => {
       const out = newCanvas(w, hh);
       out.getContext('2d', { willReadFrequently: true }).drawImage(c, -x0, -y0);
@@ -3051,9 +3320,65 @@ window.TryonEngine = (() => {
     return found;
   }
 
+  /* ================================================================ göra om motivet med en ny motor */
+
+  /*
+   * Det som gjorts med motivet, så att det kan göras om från originalet när motorn blir bättre (replayEdits):
+   * ringen i andelar av fotot, de inställningar som ändrats för hand, och var motivet ligger i grundbilden
+   * (ringens utsnitt eller hela fotot), både som det beskurits nu (ruta) och som motorn beskar det (auto).
+   * Rutorna ligger i grundbilden, så att beskärningen och suddningen hamnar rätt även när en ny motor beskär
+   * annorlunda. sudd är suddningen som en bild över rutan, eller null. Vitt bläck följer inte med, eftersom det
+   * inte ingår i det sparade motivet.
+   */
+  function editsOf(m, o) {
+    const P = m.photo;
+    const r4 = (v) => Math.round(v * 1e4) / 1e4;
+    const own = {};
+    for (const k of Object.keys(o)) if (!m.oAuto || o[k] !== m.oAuto[k]) own[k] = o[k];
+    const rect = (at, c) => [at.x, at.y, c.width, c.height];
+    return {
+      rec: {
+        v: 1, foto: [P.width, P.height], inverted: !!m.inverted,
+        ring: m.ring ? m.ring.map((p) => [r4(p.x / P.width), r4(p.y / P.height)]) : null,
+        grund: [m.frame.w, m.frame.h], egna: own, ruta: rect(m.at, m.src), auto: rect(m.origAt, m.orig),
+      },
+      sudd: m.erase || null,
+    };
+  }
+
+  /*
+   * Gör om ett motiv från originalet med det som sparats (editsOf). m är nyinläst med autoPrepare, som när labbet
+   * öppnar en bild. Returnerar inställningarna, eller null om ringen inte går att göra om. Beskärningen görs bara om
+   * den gjordes för hand, annars beskär motorn själv, så att en motor som hittar mer bläck får behålla det.
+   */
+  function replayEdits(m, rec, sudd = null) {
+    let o = m.o;
+    const P = m.photo;
+    if (rec.ring) {
+      o = ringMotif(m, rec.ring.map(([x, y]) => ({ x: x * P.width, y: y * P.height })));
+      if (!o) return null;
+    }
+    o = { ...o, ...rec.egna };
+    const k = m.frame.w / rec.grund[0]; // om fotot lästs in i en annan storlek
+    const [rx, ry, rw, rh] = rec.ruta.map((v) => v * k);
+    const byHand = rec.ruta.some((v, i) => Math.abs(v - rec.auto[i]) > 1);
+    if (byHand) applyCrop(m, { x0: rx - m.at.x, y0: ry - m.at.y, x1: rx + rw - m.at.x, y1: ry + rh - m.at.y });
+    if (sudd) {
+      m.erase = newCanvas(m.src.width, m.src.height);
+      const x = m.erase.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(sudd, rx - m.at.x, ry - m.at.y, rw, rh);
+    }
+    m.undo = [];
+    m.redo = [];
+    changed(m);
+    return o;
+  }
+
   return {
     newCanvas, fileToCanvas, thumbOf, tileOf, trimAlpha, splitParts, isSheet, newMotif, unevenLight, buildClean, skinDetail, autoPrepare, autoExposure,
     ringMotif, dropBackground, bodyOf, bodyMaskAt, armAt, drawMotif, drawFrame, viewSize, drawMotifView, drawRingView,
     boxOf, pushUndo, undo, redo, reset, paintErase, applyCrop, toggleWhite, findWhite, motifState, restoreMotif, release,
+    editsOf, replayEdits,
   };
 })();
