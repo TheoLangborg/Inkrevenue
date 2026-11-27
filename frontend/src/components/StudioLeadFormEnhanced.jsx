@@ -18,6 +18,7 @@ import {
   MAX_INSPIRATION_IMAGES
 } from "../utils/prepareLeadImageUpload";
 import { canBookDirectly, resolveTimeStepNotice } from "../utils/leadFormBooking";
+import { bookingTypeFromLocation } from "../utils/bookingTypeLink";
 import {
   buildShowcaseArtists,
   cleanImageUrl,
@@ -152,8 +153,11 @@ const baseForm = {
   wantsConsultationFirst: null
 };
 
+// ?typ= i adressen (studions egna knappar, se bookingTypeLink) väljer typen.
+// Läses vid varje nollställning: formuläret nollställs också när studion
+// laddats och efter en skickad förfrågan, och länkens val ska gälla även då.
 function buildInitialForm() {
-  return { ...baseForm };
+  return { ...baseForm, bookingType: bookingTypeFromLocation() || baseForm.bookingType };
 }
 
 // Gränsen i nivåtexten: "en timme", "2 timmar", "90 minuter". En prisregel,

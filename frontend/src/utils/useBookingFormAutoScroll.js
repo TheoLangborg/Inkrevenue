@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { isBioLinkVisit } from "./bioLinkVisit";
+import { isBookingTypeLinkLanding, readBookingTypeParam } from "./bookingTypeLink";
 import { getEntryReferrer } from "../i18n/languagePreference";
 
 // Sidan besökaren landade på. En studiosida man navigerat till inifrån sajten
@@ -49,6 +50,15 @@ function headerOverlapPx() {
   return header.offsetHeight;
 }
 
+// "navigate", "reload" eller "back_forward". Tom sträng när webbläsaren inte vet.
+function getNavigationType() {
+  try {
+    return window.performance?.getEntriesByType?.("navigation")?.[0]?.type || "";
+  } catch {
+    return "";
+  }
+}
+
 function scrollToTarget(target) {
   const top = target.getBoundingClientRect().top + window.scrollY - headerOverlapPx() - GAP_BELOW_HEADER_PX;
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -57,7 +67,8 @@ function scrollToTarget(target) {
 
 /**
  * Scrollar ner till bokningsformuläret när besökaren kommer via studions
- * biolänk (Instagram, TikTok, Facebook eller en referral-länk från CRM:et).
+ * biolänk (Instagram, TikTok, Facebook eller en referral-länk från CRM:et)
+ * eller via en ?typ=-länk från studions egen hemsida.
  *
  * Ligger i AppShell av samma skäl som besöksmätningen: studiosidan renderas av
  * två komponenter och beteendet får inte hamna i bara den ena.
@@ -69,17 +80,31 @@ function scrollToTarget(target) {
 export function useBookingFormAutoScroll(slug) {
   useEffect(() => {
     if (!slug || window.location.pathname !== LANDING_PATHNAME || window.location.hash) return;
-    if (!isBioLinkVisit({
-      search: window.location.search,
-      referrer: getEntryReferrer(),
-      userAgent: navigator.userAgent
-    })) return;
 
     const storageKey = `inkrevenue-studio-autoscrolled:${slug}`;
-    try {
-      if (window.sessionStorage.getItem(storageKey)) return;
-    } catch {
-      // Utan sessionStorage hoppar vi varje gång hellre än aldrig.
+    // En ?typ=-länk från studions egen knapp scrollar vid varje klick, men inte
+    // vid omladdning eller bakåt (se isBookingTypeLinkLanding). Biolänkarna
+    // scrollar en gång per flik.
+    const viaBookingTypeLink = isBookingTypeLinkLanding({
+      search: window.location.search,
+      navigationType: getNavigationType()
+    });
+
+    if (!viaBookingTypeLink) {
+      // ?typ= vid omladdning eller bakåt: stanna där besökaren var, även om
+      // länken dessutom råkar vara en biolänk.
+      if (readBookingTypeParam(window.location.search)) return;
+      if (!isBioLinkVisit({
+        search: window.location.search,
+        referrer: getEntryReferrer(),
+        userAgent: navigator.userAgent
+      })) return;
+
+      try {
+        if (window.sessionStorage.getItem(storageKey)) return;
+      } catch {
+        // Utan sessionStorage hoppar vi varje gång hellre än aldrig.
+      }
     }
 
     const timers = [];
