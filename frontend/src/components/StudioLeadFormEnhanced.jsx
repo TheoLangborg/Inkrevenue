@@ -260,7 +260,8 @@ function buildSizeOptions(studio, t) {
     options.push({
       value: interpolateSwedish(key, vars),
       label: t(`leadForm.${key}Name`),
-      meta: t(`leadForm.${rangeKey}`, vars)
+      meta: t(`leadForm.${rangeKey}`, vars),
+      maxCm: rangeKey === "sizeRangeOver" ? Infinity : cm
     });
   };
 
@@ -630,6 +631,8 @@ export function StudioLeadFormEnhanced({
   const [offersConsent, setOffersConsent] = useState(false);
   const fileInputRef = useRef(null);
   const imageIdRef = useRef(0);
+  // Storleken som provningen fyllde i senast (fillSizeFromTryOn).
+  const tryOnSizeRef = useRef("");
   const previewRequestIdRef = useRef(0);
   // Punkt 9: förhandsvisningen har ett tak per minut, och varje anrop kör
   // bokningsreglerna hos studion. Skicka därför aldrig samma frågeställning två
@@ -1154,6 +1157,20 @@ export function StudioLeadFormEnhanced({
       );
     }
     setImageErrors(errors);
+  }
+
+  // Storleken från provningen på 360°-modellen fyller i Storlek. Det kunden själv har valt ändras inte.
+  function fillSizeFromTryOn(cm) {
+    const options = buildSizeOptions(studio, t);
+    const size = options
+      ? options.find((option) => cm <= option.maxCm)?.value
+      : `${Math.round(cm)} cm`;
+    if (!size) return;
+    const filledBefore = tryOnSizeRef.current;
+    tryOnSizeRef.current = size;
+    setFormData((current) =>
+      current.size && current.size !== filledBefore ? current : { ...current, size }
+    );
   }
 
   function handleRemoveImage(imageId) {
@@ -1861,7 +1878,10 @@ export function StudioLeadFormEnhanced({
                 <AvatarTryOn
                   slug={studio?.slug}
                   disabled={Boolean(imageProcessing)}
-                  onImages={(files) => addImageFiles(files, "tryon-avatar")}
+                  onImages={(files, cm) => {
+                    addImageFiles(files, "tryon-avatar");
+                    fillSizeFromTryOn(cm);
+                  }}
                 />
               </>
             ) : null}

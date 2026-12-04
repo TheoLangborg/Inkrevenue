@@ -10,7 +10,8 @@ const widgetUrl = (slug) =>
 /**
  * Prova motivet på en modell som går att snurra. Widgeten fälls ut under knappen och ligger
  * kvar när kunden fäller ihop den, så att provningen finns kvar. "Lägg till i förfrågan"
- * lämnar tillbaka en bild, som får placering och storlek som filnamn.
+ * lämnar tillbaka en bild, som får placering och storlek som filnamn, och den största
+ * tatueringens längsta sida i cm (till fältet Storlek).
  * Widgeten finns bara på svenska.
  */
 export function AvatarTryOn({ slug, disabled, onImages }) {
@@ -28,12 +29,16 @@ export function AvatarTryOn({ slug, disabled, onImages }) {
       if (data?.type !== "ink-tryon:saved") return;
       const blob = await (await fetch(data.imageDataUrl)).blob();
       const name = data.placements
-        .map((p) => `${p.label ?? "Kroppen"} ${Math.round(p.heightCm)}x${Math.round(p.widthCm)} cm`)
+        .map((p) => {
+          const [long, short] = [p.heightCm, p.widthCm].sort((a, b) => b - a).map(Math.round);
+          return `${p.label ?? "Kroppen"} ${long}x${short} cm`;
+        })
         .join(" ")
         // formuläret tar bort allt utom a–z ur filnamnet
         .normalize("NFD")
         .replace(/\p{M}/gu, "");
-      latest.current([new File([blob], `${name}.jpg`, { type: blob.type })]);
+      const largestCm = Math.max(...data.placements.flatMap((p) => [p.heightCm, p.widthCm]));
+      latest.current([new File([blob], `${name}.jpg`, { type: blob.type })], largestCm);
     }
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
