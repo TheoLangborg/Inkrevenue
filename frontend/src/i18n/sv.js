@@ -979,6 +979,9 @@ export const sv = {
     tryOnButton: "Prova motivet på kroppen",
     tryOnHint: "Fota där tatueringen ska sitta och se hur den blir. Bilden läggs till här.",
     tryOnTitle: "Prova tatueringen på kroppen",
+    // Provningen på en modell (AvatarTryOn), bara på svenska.
+    avatarTryOnButton: "Prova på en 360°-modell",
+    avatarTryOnHint: "Se motivet på kroppen från alla håll, utan eget foto. Bilden läggs till här.",
     imageLimitReached: "Du kan bifoga högst {{max}} bilder. Ta bort en bild för att lägga till en annan.",
     imageError:
       "Det gick inte att förbereda bilden för uppladdning. Försök igen.",

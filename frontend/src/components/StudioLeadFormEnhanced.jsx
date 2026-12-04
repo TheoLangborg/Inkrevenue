@@ -30,6 +30,7 @@ import { useLanguage, useT } from "../i18n/LanguageContext";
 import { CampaignBanner } from "./CampaignBanner";
 import { LeadSentScreen } from "./LeadSentScreen";
 import { ConsultationFirstModal } from "./ConsultationFirstModal";
+import { AvatarTryOn } from "./AvatarTryOn";
 import { TryOnLauncher } from "./TryOnLauncher";
 import { ImageLightbox } from "./ImageLightbox";
 import { hasTryOn } from "../utils/tryOn";
@@ -1850,12 +1851,19 @@ export function StudioLeadFormEnhanced({
               })}
             </p>
             {hasTryOn(studio?.slug) ? (
-              <TryOnLauncher
-                slug={studio?.slug}
-                images={inspirationImages}
-                disabled={Boolean(imageProcessing)}
-                onImages={(files) => addImageFiles(files, "tryon")}
-              />
+              <>
+                <TryOnLauncher
+                  slug={studio?.slug}
+                  images={inspirationImages}
+                  disabled={Boolean(imageProcessing)}
+                  onImages={(files) => addImageFiles(files, "tryon")}
+                />
+                <AvatarTryOn
+                  slug={studio?.slug}
+                  disabled={Boolean(imageProcessing)}
+                  onImages={(files) => addImageFiles(files, "tryon-avatar")}
+                />
+              </>
             ) : null}
             {imageProcessing ? (
               <p className="form-status form-status--muted" role="status">

@@ -73,7 +73,7 @@ export function TryOnLauncher({ slug, images, disabled, onImages }) {
       const data = event.data || {};
       if (data.type === "tryon:ready") {
         // Bilderna från en tidigare provning skickas inte tillbaka som motiv.
-        const motifs = latest.current.images.filter((image) => image.source !== "tryon");
+        const motifs = latest.current.images.filter((image) => !image.source);
         const files = await Promise.all(motifs.map(toFile));
         frame.contentWindow.postMessage({ type: "tryon:motifs", files }, window.location.origin);
       } else if (data.type === "tryon:event" && TRY_ON_EVENTS.has(data.event)) {
