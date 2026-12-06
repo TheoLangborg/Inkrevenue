@@ -34,7 +34,7 @@ export const LEGAL_DOCUMENTS = {
     eyebrow: "Integritetspolicy",
     title: "Så använder vi dina uppgifter",
     lead: "Vilka personuppgifter Ink Revenue behandlar, varför, hur länge och vilka rättigheter du har.",
-    updated: "2026-10-24",
+    updated: "2026-12-06",
     groups: [
       {
         heading: "Personuppgiftsansvarig",
@@ -48,7 +48,7 @@ export const LEGAL_DOCUMENTS = {
         paragraphs: [],
         items: [
           "Bokningsförfrågan (namn, kontaktuppgifter, beskrivning och bilder): för att studion ska kunna svara och boka in dig. Grund: åtgärder före avtal. Utan kontaktuppgifter kan studion inte svara. Raderas 12 månader efter senaste kontakten om det inte blir någon bokning eller betalning. Bokningar och betalningar sparas så länge kundrelationen kräver det.",
-          "Utkast: det du skriver sparas medan du skriver, så att förfrågan eller en betalning inte går förlorad. Grund: berättigat intresse. Tas bort 14 dagar efter senaste aktivitet, eller efter 12 månader om du betalat utan att skicka in.",
+          "Utkast: det du skriver sparas medan du skriver, så att förfrågan eller en betalning inte går förlorad. Grund: berättigat intresse. Tas bort 24 månader efter senaste aktivitet.",
           "Påminnelser om formulär du inte skickat in (högst tre): grund samtycke, som du återkallar med länken i påminnelsen.",
           "Sms om lediga tider från en studios väntelista: grund samtycke, som gäller i 12 månader. Avregistrera dig med länken i varje sms.",
           "Erbjudanden från studion per mejl och sms, om du kryssat i rutan i formuläret: grund samtycke, som du återkallar genom att svara ”stopp” på ett mejl eller säga till studion.",
@@ -142,7 +142,7 @@ const LEGAL_DOCUMENTS_EN = {
         paragraphs: [],
         items: [
           "Booking enquiry (name, contact details, description and images): so that the studio can reply and book you in. Basis: steps prior to a contract. Without contact details the studio cannot reply. Deleted 12 months after the last contact if no booking or payment is made. Bookings and payments are kept for as long as the customer relationship requires.",
-          "Drafts: what you type is saved as you type, so that the enquiry or a payment isn't lost. Basis: legitimate interest. Removed 14 days after the last activity, or after 12 months if you paid without submitting.",
+          "Drafts: what you type is saved as you type, so that the enquiry or a payment isn't lost. Basis: legitimate interest. Removed 24 months after the last activity.",
           "Reminders about forms you haven't submitted (at most three): basis consent, which you withdraw with the link in the reminder.",
           "Text messages about free time slots from a studio's waiting list: basis consent, valid for 12 months. Unsubscribe with the link in every message.",
           "Offers from the studio by email and text message, if you ticked the box in the form: basis consent, which you withdraw by replying “stop” to an email or telling the studio.",
