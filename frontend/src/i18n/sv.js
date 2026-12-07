@@ -538,6 +538,8 @@ export const sv = {
     bookWith: "Boka hos {{name}}",
     selectedBookWith: "Vald – gå till bokningen",
     selected: "Vald",
+    guestBadge: "Gästtatuerare",
+    guestPeriod: "Gästtatuerare · på plats {{period}}",
     portfolioAria: "Portfölj – {{name}}",
     imageAlt: "Tatuering av {{name}}, bild {{index}}"
   },
@@ -941,6 +943,8 @@ export const sv = {
     artistLabel: "Tatuerare",
     artistAnyOption: "Ingen preferens",
     artistAnyHint: "Studion väljer",
+    artistGuestBadge: "Gästtatuerare",
+    artistGuestPeriod: "På plats {{period}}",
     styleLabel: "Stil",
     stylePlaceholder: "Välj stil...",
     placementLabel: "Placering",

@@ -529,6 +529,8 @@ export const en = {
     bookWith: "Book with {{name}}",
     selectedBookWith: "Selected – go to booking",
     selected: "Selected",
+    guestBadge: "Guest artist",
+    guestPeriod: "Guest artist · in the studio {{period}}",
     portfolioAria: "Portfolio – {{name}}",
     imageAlt: "Tattoo by {{name}}, image {{index}}"
   },
@@ -920,6 +922,8 @@ export const en = {
     artistLabel: "Tattoo artist",
     artistAnyOption: "No preference",
     artistAnyHint: "Studio decides",
+    artistGuestBadge: "Guest artist",
+    artistGuestPeriod: "In the studio {{period}}",
     styleLabel: "Style",
     stylePlaceholder: "Choose a style...",
     placementLabel: "Placement",

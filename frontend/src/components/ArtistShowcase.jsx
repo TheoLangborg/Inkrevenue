@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useT } from "../i18n/LanguageContext";
-import { getArtistFirstName, getArtistInitials } from "../utils/artistShowcase";
+import { useLanguage } from "../i18n/LanguageContext";
+import { formatGuestPeriod, getArtistFirstName, getArtistInitials } from "../utils/artistShowcase";
 import { StudioImage } from "./StudioImage";
 
 // Så många verk som får plats som miniatyrer på kortet. Resten nås via portföljen.
@@ -20,7 +20,7 @@ const CARD_THUMBNAILS = 3;
  * ser likadana ut som studions eget galleri.
  *
  * @param {{
- *   artists: Array<{ id: string, name: string, photoUrl: string, portfolioImageUrls: string[] }>,
+ *   artists: Array<{ id: string, name: string, photoUrl: string, portfolioImageUrls: string[], guest: null | { from: string, until: string } }>,
  *   selectedArtistId?: string,
  *   onChooseArtist: (artistId: string) => void,
  *   style?: object
@@ -34,7 +34,7 @@ export function ArtistShowcase({
   // Centrerat rutnät för sidor med centrerad rubrik (ThemedStudioPage).
   centered = false
 }) {
-  const t = useT();
+  const { t, locale } = useLanguage();
   // { artistIndex, imageIndex: null | number } — imageIndex null = portföljens rutnät.
   const [overlay, setOverlay] = useState(null);
   const closeButtonRef = useRef(null);
@@ -145,6 +145,13 @@ export function ArtistShowcase({
 
               <div className="artist-card__body">
                 <h3 className="artist-card__name">{item.name}</h3>
+                {item.guest ? (
+                  <p className="artist-card__guest">
+                    {formatGuestPeriod(item.guest, locale)
+                      ? t("artists.guestPeriod", { period: formatGuestPeriod(item.guest, locale) })
+                      : t("artists.guestBadge")}
+                  </p>
+                ) : null}
                 <p className="artist-card__meta">
                   {works.length
                     ? works.length === 1

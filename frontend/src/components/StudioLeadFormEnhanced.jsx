@@ -22,6 +22,7 @@ import { bookingTypeFromLocation } from "../utils/bookingTypeLink";
 import {
   buildShowcaseArtists,
   cleanImageUrl,
+  formatGuestPeriod,
   getArtistInitials,
   getLogoFit
 } from "../utils/artistShowcase";
@@ -1620,11 +1621,14 @@ export function StudioLeadFormEnhanced({
                   (choice) => {
                     const isSelected = formData.preferredArtistId === choice.id;
                     const isAny = choice.id === "";
+                    const guestPeriod = choice.guest ? formatGuestPeriod(choice.guest, locale) : "";
 
                     return (
                       <label
                         key={choice.id || "any"}
-                        className={`artist-picker__option${isSelected ? " is-selected" : ""}`}
+                        className={`artist-picker__option${isSelected ? " is-selected" : ""}${
+                          choice.guest ? " artist-picker__option--guest" : ""
+                        }`}
                       >
                         <input
                           type="radio"
@@ -1674,6 +1678,18 @@ export function StudioLeadFormEnhanced({
                         <span className="artist-picker__name">{choice.name}</span>
                         {isAny ? (
                           <span className="artist-picker__hint">{t("leadForm.artistAnyHint")}</span>
+                        ) : null}
+                        {choice.guest ? (
+                          <>
+                            <span className="artist-picker__guest">
+                              {t("leadForm.artistGuestBadge")}
+                            </span>
+                            {guestPeriod ? (
+                              <span className="artist-picker__hint">
+                                {t("leadForm.artistGuestPeriod", { period: guestPeriod })}
+                              </span>
+                            ) : null}
+                          </>
                         ) : null}
                       </label>
                     );

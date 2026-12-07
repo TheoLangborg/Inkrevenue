@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildShowcaseArtists,
   cleanImageUrl,
+  formatGuestPeriod,
   getArtistFirstName,
   getArtistInitials,
   getLogoFit,
@@ -23,8 +24,23 @@ describe("buildShowcaseArtists", () => {
 
   it("tål att en äldre backend skickar artister utan bilder", () => {
     assert.deepEqual(buildShowcaseArtists([{ id: "nina", name: "Nina" }]), [
-      { id: "nina", name: "Nina", photoUrl: "", portfolioImageUrls: [] }
+      { id: "nina", name: "Nina", photoUrl: "", portfolioImageUrls: [], guest: null }
     ]);
+  });
+
+  it("behåller gästens period och tål trasiga datum", () => {
+    const [resident, guest, broken, reversed] = buildShowcaseArtists([
+      { id: "nina", name: "Nina", guest: null },
+      { id: "gustav", name: "Gustav", guest: { from: "2026-12-01", until: "2026-12-31" } },
+      { id: "bea", name: "Bea", guest: { from: "1 dec", until: null } },
+      { id: "leo", name: "Leo", guest: { from: "2026-12-31", until: "2026-12-01" } }
+    ]);
+
+    assert.equal(resident.guest, null);
+    assert.deepEqual(guest.guest, { from: "2026-12-01", until: "2026-12-31" });
+    // Fortfarande gäst, men utan period att visa.
+    assert.deepEqual(broken.guest, { from: "", until: "" });
+    assert.deepEqual(reversed.guest, { from: "", until: "" });
   });
 
   it("släpper artister utan id eller namn", () => {
@@ -65,6 +81,42 @@ describe("buildShowcaseArtists", () => {
       "https://cdn.example/a.jpg",
       "https://cdn.example/b.jpg"
     ]);
+  });
+});
+
+describe("formatGuestPeriod", () => {
+  const now = new Date(2026, 11, 1);
+  const WORD_JOINER = String.fromCharCode(0x2060);
+
+  it("visar perioden utan år när den gäller i år", () => {
+    const text = formatGuestPeriod({ from: "2026-12-01", until: "2026-12-31" }, "sv-SE", { now });
+    assert.match(text, /^1\s*[–-]\W?31\sdec\.?$/u);
+    assert.doesNotMatch(text, /2026/);
+    // Hela perioden hålls ihop (hårda mellanslag, ordfog efter strecket), så att
+    // "dec." eller "31" aldrig hamnar ensam på en rad i formulärets smala kort.
+    assert.doesNotMatch(text, / /);
+    assert.ok(text.includes(WORD_JOINER));
+  });
+
+  it("hålls ihop även på engelska, där strecket har mellanslag runt", () => {
+    for (const locale of ["en-GB", "en-US"]) {
+      const text = formatGuestPeriod({ from: "2026-12-07", until: "2026-12-20" }, locale, { now });
+      assert.doesNotMatch(text, / /, locale);
+      assert.ok(text.includes(WORD_JOINER), locale);
+    }
+  });
+
+  it("tar med året över ett årsskifte och får brytas efter strecket", () => {
+    const text = formatGuestPeriod({ from: "2026-12-28", until: "2027-01-04" }, "sv-SE", { now });
+    assert.match(text, /2026/);
+    assert.match(text, /2027/);
+    // Två hela datum: brytstället efter strecket finns kvar.
+    assert.ok(!text.includes(WORD_JOINER));
+  });
+
+  it("ger tom sträng utan giltiga datum", () => {
+    assert.equal(formatGuestPeriod({ from: "", until: "" }, "sv-SE", { now }), "");
+    assert.equal(formatGuestPeriod(null, "sv-SE", { now }), "");
   });
 });
 

@@ -3890,6 +3890,15 @@ h1 {
   font-size: 0.88rem;
 }
 
+/* Gästtatuerare: "Gästtatuerare · på plats 1–31 dec." direkt under namnet. */
+.artist-card__guest {
+  margin: -4px 0 0;
+  color: var(--as-accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
 .artist-card__thumbs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4116,6 +4125,24 @@ h1 {
   font-size: 0.76rem;
   color: var(--muted);
   line-height: 1.2;
+}
+
+/* Gästtatuerare: streckad kant (samma tecken som i CRM:ets team) och en
+   etikett under namnet, så att kunden ser att hen bara är här en period. */
+.artist-picker__option--guest:not(.is-selected) {
+  border-style: dashed;
+}
+
+.artist-picker__guest {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
