@@ -19,7 +19,7 @@
 // det syns i sidans källkod.
 // ⚠️ Fylls id:t i: sätt `updated` på integritetspolicyn i legalContent.js till
 // samma dag, eftersom policyns text ändras med det.
-export const META_PIXEL_ID = "1156824030431765";
+export const META_PIXEL_ID = "1335537815386862";
 
 export const CONSENT_STORAGE_KEY = "inkrevenue-marketing-consent";
 
