@@ -1,4 +1,5 @@
 import { LegalConsentProvider } from "./contexts/LegalConsentContext";
+import { CookieConsent } from "./components/CookieConsent";
 import { SiteFooter } from "./components/SiteFooter";
 import { SiteOperatorNote } from "./components/SiteOperatorNote";
 import { SiteHeader } from "./components/SiteHeader";
@@ -30,11 +31,16 @@ import { splitLanguageFromPath } from "./i18n/config";
 //  - fast adress (/priser): ROUTES i prerender.mjs, som prerendrar den och
 //    lägger den i sitemapen
 //  - adress med variabel del (/tid/:token): rewrites i vercel.json → /app.html
+//
+// `metaPixel: true` = Ink Revenues egen sida för studioägare: Metas pixel får
+// laddas där efter samtycke (CookieConsent). Aldrig på sidor som studiornas
+// kunder besöker (katalogen, studiosidorna, länkarna i sms och mejl).
 function getPageFromPath(pathname) {
   if (pathname === "/") {
     return {
       currentPath: pathname,
-      element: <HomePage />
+      element: <HomePage />,
+      metaPixel: true
     };
   }
 
@@ -48,7 +54,8 @@ function getPageFromPath(pathname) {
   if (pathname === "/faq") {
     return {
       currentPath: pathname,
-      element: <FaqPage />
+      element: <FaqPage />,
+      metaPixel: true
     };
   }
 
@@ -58,15 +65,18 @@ function getPageFromPath(pathname) {
     return {
       currentPath: pathname,
       element: <TrialPage />,
-      hideHeader: true
+      hideHeader: true,
+      metaPixel: true
     };
   }
 
-  // Landningssidor för sökord (bokningssystem, marknadsföring).
+  // Landningssidor för sökord (bokningssystem, marknadsföring). Alla riktar
+  // sig till studioägare; en landningssida för kunder ska inte ha metaPixel.
   if (LANDING_PAGES[pathname]) {
     return {
       currentPath: pathname,
-      element: <SeoLandingPage path={pathname} />
+      element: <SeoLandingPage path={pathname} />,
+      metaPixel: true
     };
   }
 
@@ -178,7 +188,7 @@ function getPageFromPath(pathname) {
   };
 }
 
-function AppContent({ page }) {
+function AppContent({ page, routeKey }) {
   useScrollReveal();
   useStudioVisitTracking(page.studioSlug);
   useBookingFormAutoScroll(page.studioSlug);
@@ -189,6 +199,7 @@ function AppContent({ page }) {
       <main>{page.element}</main>
       {page.hideFooter ? <SiteOperatorNote /> : <SiteFooter />}
       <TestModeBadge />
+      <CookieConsent active={Boolean(page.metaPixel)} routeKey={routeKey} />
     </div>
   );
 }
@@ -203,7 +214,7 @@ export default function App() {
   return (
     <LanguageProvider language={language} path={path}>
       <LegalConsentProvider>
-        <AppContent page={page} />
+        <AppContent page={page} routeKey={location.pathname} />
       </LegalConsentProvider>
     </LanguageProvider>
   );

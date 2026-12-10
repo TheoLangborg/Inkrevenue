@@ -46,6 +46,7 @@ export const sv = {
     privacy: "Integritetspolicy",
     aboutSite: "Om sidan",
     terms: "Användarvillkor",
+    cookies: "Cookies",
     discoveryLabel: "Utforska tatueringar",
     forStudios: "För studioägare",
     bookingSystem: "Bokningssystem för tatuerare",
@@ -855,6 +856,15 @@ export const sv = {
     notePrivacy: "integritetspolicy",
     noteMiddle: "och våra",
     noteTerms: "användarvillkor"
+  },
+
+  // Rutan om Metas pixel (CookieConsent). Detaljerna står i policyn.
+  cookieConsent: {
+    label: "Cookies",
+    text: "Får vi använda Metas pixel? Den sätter cookies och berättar för Meta vilka av Ink Revenues sidor du besöker, så att vi kan visa och mäta annonser på Instagram och Facebook.",
+    readMore: "Läs mer",
+    decline: "Neka",
+    accept: "Godkänn"
   },
 
   strategyForm: {

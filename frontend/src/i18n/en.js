@@ -44,6 +44,7 @@ export const en = {
     privacy: "Privacy policy",
     aboutSite: "About this site",
     terms: "Terms of use",
+    cookies: "Cookies",
     discoveryLabel: "Explore tattoos",
     forStudios: "For studio owners",
     bookingSystem: "Booking system for tattoo artists",
@@ -840,6 +841,14 @@ export const en = {
     notePrivacy: "privacy policy",
     noteMiddle: "and our",
     noteTerms: "terms of use"
+  },
+
+  cookieConsent: {
+    label: "Cookies",
+    text: "May we use Meta's pixel? It sets cookies and tells Meta which of Ink Revenue's pages you visit, so that we can show and measure ads on Instagram and Facebook.",
+    readMore: "Read more",
+    decline: "Decline",
+    accept: "Accept"
   },
 
   strategyForm: {

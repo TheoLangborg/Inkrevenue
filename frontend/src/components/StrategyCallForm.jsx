@@ -3,6 +3,7 @@ import { FormLegalLinks } from "./FormLegalLinks";
 import { createStrategyCall } from "../services/publicSiteApi";
 import { useAbandonedFormDraft } from "../hooks/useAbandonedFormDraft";
 import { getTrackingPayload } from "../utils/tracking";
+import { trackMetaEvent } from "../utils/metaPixel";
 import { useLanguage } from "../i18n/LanguageContext";
 
 const initialForm = {
@@ -116,6 +117,8 @@ export function StrategyCallForm() {
       setTouched({});
       setReminderConsent(false);
       clearDraft();
+      // Bara att en förfrågan skickats, aldrig vad som stod i den.
+      trackMetaEvent("Lead", { content_name: "strategy_call" });
     } catch (error) {
       setStatus({
         state: "error",

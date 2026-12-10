@@ -732,6 +732,77 @@ h1 {
   background: rgba(255, 255, 255, 0.26);
 }
 
+/* ── Rutan om Metas pixel (CookieConsent) ──
+   Nere till höger: testlägesmärket sitter nere till vänster. Under
+   policymodalen (z-index 70), så att "Läs mer" lägger sig ovanpå. */
+.cookie-consent {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 65;
+  width: min(420px, calc(100vw - 32px));
+  padding: 18px 18px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: var(--snow);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.cookie-consent__text {
+  margin: 0 0 14px;
+}
+
+.cookie-consent__link {
+  border: none;
+  padding: 0;
+  background: none;
+  color: var(--ink-400);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.cookie-consent__actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* Båda knapparna likadana: att neka ska vara lika lätt som att godkänna. */
+.cookie-consent__button {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1.5px solid var(--ink-600);
+  border-radius: 999px;
+  background: var(--snow);
+  color: var(--ink-700);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.2s var(--ease-out-quart),
+    color 0.2s var(--ease-out-quart);
+}
+
+.cookie-consent__button:hover,
+.cookie-consent__button:focus-visible {
+  background: var(--ink-700);
+  color: var(--snow);
+}
+
+@media (max-width: 480px) {
+  .cookie-consent {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -4373,6 +4444,22 @@ h1 {
 }
 
 .footer__link-button:hover {
+  color: #fff;
+}
+
+/* "Cookies" i sidfoten: en knapp som ser ut som länkarna bredvid. */
+.footer__cookie-button {
+  padding: 0 0 3px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quart);
+}
+
+.footer__cookie-button:hover,
+.footer__cookie-button:focus-visible {
   color: #fff;
 }
 

@@ -3,6 +3,7 @@ import { CrmPreview } from "../components/CrmPreview";
 import { buildPageTitle, usePageMetadata } from "../utils/pageMetadata";
 import { SiteLink } from "../utils/siteRouter";
 import { useLanguage } from "../i18n/LanguageContext";
+import { trackMetaEvent } from "../utils/metaPixel";
 
 // ?plan=trial förväljer 30-dagars gratisperioden på CRM:ets registersida.
 const REGISTER_URL = "https://inkrevenue-crm.online/register";
@@ -26,6 +27,12 @@ function useRegisterHref() {
   }, []);
 
   return href;
+}
+
+// Registreringen ligger på CRM:ets domän, där pixeln inte finns. Klicket dit
+// är det närmaste en registrering som Meta kan se.
+function trackTrialClick() {
+  trackMetaEvent("Lead", { content_name: "trial" });
 }
 
 function ArrowIcon() {
@@ -63,7 +70,7 @@ export function TrialPage() {
           <p className="lead">{t("trial.lead")}</p>
 
           <div className="cta-row">
-            <a className="btn btn-primary" href={registerHref}>
+            <a className="btn btn-primary" href={registerHref} onClick={trackTrialClick}>
               {t("trial.ctaPrimary")}
               <ArrowIcon />
             </a>
@@ -168,7 +175,7 @@ export function TrialPage() {
               {t("trial.readyText")}
             </p>
             <div className="cta-row" style={{ marginTop: 28 }}>
-              <a className="btn btn-primary" href={registerHref}>
+              <a className="btn btn-primary" href={registerHref} onClick={trackTrialClick}>
                 {t("trial.readyCta")}
                 <ArrowIcon />
               </a>

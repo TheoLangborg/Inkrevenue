@@ -2,6 +2,8 @@ import { SiteLink } from "../utils/siteRouter";
 import { useLanguage } from "../i18n/LanguageContext";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { SITE_OPERATOR, SITE_OPERATOR_ADDRESS } from "../data/siteOperator";
+import { META_PIXEL_ID } from "../utils/marketingConsent";
+import { openCookieSettings } from "./CookieConsent";
 
 const FOOTER_CITIES = ["Stockholm", "Göteborg", "Malmö", "Uppsala"];
 const FOOTER_STYLES = ["Fineline", "Blackwork", "Traditionell", "Realism", "Dotwork"];
@@ -34,6 +36,12 @@ export function SiteFooter() {
               integritetspolicyn från startsidan och kunna öppna den på sin URL. */}
           <SiteLink href="/integritetspolicy">{t("footer.privacy")}</SiteLink>
           <SiteLink href="/anvandarvillkor">{t("footer.terms")}</SiteLink>
+          {/* Policyn hänvisar hit för att ändra valet om Metas pixel. */}
+          {META_PIXEL_ID && (
+            <button type="button" className="footer__cookie-button" onClick={openCookieSettings}>
+              {t("footer.cookies")}
+            </button>
+          )}
         </div>
 
         <nav className="footer__discovery" aria-label={t("footer.discoveryLabel")}>
