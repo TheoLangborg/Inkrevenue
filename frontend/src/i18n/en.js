@@ -845,7 +845,7 @@ export const en = {
 
   cookieConsent: {
     label: "Cookies",
-    text: "May we use Meta's pixel? It sets cookies and tells Meta which of Ink Revenue's pages you visit, so that we can show and measure ads on Instagram and Facebook.",
+    text: "Do you allow cookies on this site? We use them for advertising through Meta.",
     readMore: "Read more",
     decline: "Decline",
     accept: "Accept"

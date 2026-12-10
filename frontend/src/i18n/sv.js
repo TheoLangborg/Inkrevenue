@@ -861,7 +861,7 @@ export const sv = {
   // Rutan om Metas pixel (CookieConsent). Detaljerna står i policyn.
   cookieConsent: {
     label: "Cookies",
-    text: "Får vi använda Metas pixel? Den sätter cookies och berättar för Meta vilka av Ink Revenues sidor du besöker, så att vi kan visa och mäta annonser på Instagram och Facebook.",
+    text: "Tillåter du cookies för denna sajt? Vi använder dem för annonsering via Meta.",
     readMore: "Läs mer",
     decline: "Neka",
     accept: "Godkänn"
