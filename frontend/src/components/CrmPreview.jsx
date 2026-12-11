@@ -6,7 +6,7 @@ import { useLanguage } from "../i18n/LanguageContext";
  *
  * Skärmarna är återskapade i HTML/CSS enligt `tattoo-crm/docs/inkrevenue-design-system.md`
  * — samma färger, samma Inter, samma statusord — så att bilden studion bygger upp här
- * stämmer när de sedan loggar in på inkrevenue-crm.online.
+ * stämmer när de sedan loggar in på app.inkrevenue.se.
  *
  * OBS: texten INNE i skärmarna är alltid svensk, även på den engelska sajten. CRM:t
  * finns bara på svenska; att översätta mockupen skulle visa en produkt som inte finns.
@@ -572,7 +572,7 @@ export function CrmPreview() {
               <span className="crm-window__dot" />
               <span className="crm-window__dot" />
               <span className="crm-window__dot" />
-              <span className="crm-window__url">inkrevenue-crm.online</span>
+              <span className="crm-window__url">app.inkrevenue.se</span>
             </div>
 
             <div

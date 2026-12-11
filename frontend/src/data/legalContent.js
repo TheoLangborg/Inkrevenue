@@ -95,7 +95,7 @@ export const LEGAL_DOCUMENTS = {
         heading: "Kalenderkoppling för anslutna studios",
         paragraphs: [
           "Studios som använder vårt CRM kan frivilligt koppla sin kalender från Google, Apple eller Outlook. Vi läser titel och tid på kommande händelser enbart för att se när studion är upptagen, och skriver in bokningar som görs i CRM:et. Kalenderdata säljs aldrig, används aldrig för annonsering och delas inte med tredje part.",
-          "Fullständig beskrivning av kalenderkopplingen finns i CRM:ets integritetspolicy på inkrevenue-crm.online/integritet."
+          "Fullständig beskrivning av kalenderkopplingen finns i CRM:ets integritetspolicy på app.inkrevenue.se/integritet."
         ]
       },
       {
@@ -190,7 +190,7 @@ const LEGAL_DOCUMENTS_EN = {
         heading: "Calendar connection for affiliated studios",
         paragraphs: [
           "Studios that use our CRM can choose to connect their calendar from Google, Apple or Outlook. We read the title and time of upcoming events solely to see when the studio is busy, and we add bookings made in the CRM to the calendar. Calendar data is never sold, never used for advertising and never shared with third parties.",
-          "A full description of the calendar connection is available in the CRM's privacy policy at inkrevenue-crm.online/integritet."
+          "A full description of the calendar connection is available in the CRM's privacy policy at app.inkrevenue.se/integritet."
         ]
       },
       {

@@ -6,7 +6,7 @@ import { useLanguage } from "../i18n/LanguageContext";
 import { trackMetaEvent } from "../utils/metaPixel";
 
 // ?plan=trial förväljer 30-dagars gratisperioden på CRM:ets registersida.
-const REGISTER_URL = "https://inkrevenue-crm.online/register";
+const REGISTER_URL = "https://app.inkrevenue.se/register";
 const FORWARDED_UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
 
 // UTM-parametrar (t.ex. från Instagram-bion) skickas vidare till registreringen
