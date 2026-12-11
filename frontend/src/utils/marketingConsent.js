@@ -51,7 +51,7 @@ export function serializeConsent(choice, now) {
 
 /**
  * Domänerna en cookie kan ha satts på från `hostname`, så att den går att ta
- * bort: www.inkrevenue.online → www.inkrevenue.online och inkrevenue.online.
+ * bort: www.inkrevenue.se → www.inkrevenue.se och inkrevenue.se.
  */
 export function cookieDomainsFor(hostname) {
   const parts = hostname.split(".");

@@ -1,5 +1,5 @@
 /**
- * Språkkonfiguration för inkrevenue.online.
+ * Språkkonfiguration för inkrevenue.se.
  *
  * Språket ligger i URL:en som prefix: svenska på "/" och engelska på "/en".
  * Det gör länkarna delbara och låter Google indexera båda språken (hreflang

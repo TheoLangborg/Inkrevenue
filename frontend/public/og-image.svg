@@ -62,7 +62,7 @@
 
   <!-- CTA pill -->
   <rect x="72" y="452" width="290" height="52" rx="26" fill="none" stroke="#2e6fa3" stroke-width="2"/>
-  <text x="217" y="484" text-anchor="middle" fill="#c8d8f0" font-family="Space Grotesk, Segoe UI, sans-serif" font-size="22" font-weight="600">inkrevenue.online</text>
+  <text x="217" y="484" text-anchor="middle" fill="#c8d8f0" font-family="Space Grotesk, Segoe UI, sans-serif" font-size="22" font-weight="600">inkrevenue.se</text>
 
   <!-- Bottom divider -->
   <line x1="72" y1="540" x2="820" y2="540" stroke="rgba(46,111,163,0.25)" stroke-width="1"/>

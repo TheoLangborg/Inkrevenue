@@ -44,8 +44,8 @@ describe("parseConsent", () => {
 
 describe("cookieDomainsFor", () => {
   it("ger värden och domänen över den, men aldrig toppdomänen", () => {
-    assert.deepEqual(cookieDomainsFor("www.inkrevenue.online"), ["www.inkrevenue.online", "inkrevenue.online"]);
-    assert.deepEqual(cookieDomainsFor("inkrevenue.online"), ["inkrevenue.online"]);
+    assert.deepEqual(cookieDomainsFor("www.inkrevenue.se"), ["www.inkrevenue.se", "inkrevenue.se"]);
+    assert.deepEqual(cookieDomainsFor("inkrevenue.se"), ["inkrevenue.se"]);
   });
 
   it("ger inga domäner för localhost", () => {

@@ -89,7 +89,7 @@ app.use("/api/public/form-drafts", formDraftRouter);
 app.use("/api", salesRouter);
 
 app.get("/sitemap.xml", async (_req, res) => {
-  const SITE = "https://inkrevenue.online";
+  const SITE = "https://www.inkrevenue.se";
   const today = new Date().toISOString().slice(0, 10);
 
   const staticUrls = [

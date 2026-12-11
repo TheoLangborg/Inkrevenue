@@ -38,7 +38,7 @@ const distDir = path.resolve(__dirname, "dist");
 const serverEntry = path.resolve(distDir, "server", "entry-server.js");
 
 // Speglar SITE_URL i src/utils/pageMetadata.js. Apex 308:ar till www.
-const SITE_URL = "https://www.inkrevenue.online";
+const SITE_URL = "https://www.inkrevenue.se";
 
 // Varifrån studiorna hämtas vid bygget. Samma publika API som sajten använder.
 const API_BASE = process.env.PRERENDER_API_BASE || SITE_URL;

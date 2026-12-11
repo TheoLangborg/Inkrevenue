@@ -41,7 +41,7 @@ describe("isBioLinkVisit", () => {
   it("lämnar Google, direkttrafik och vår egen studiokatalog i fred", () => {
     assert.equal(isBioLinkVisit({ userAgent: SAFARI_UA }), false);
     assert.equal(isBioLinkVisit({ referrer: "https://www.google.com/", userAgent: SAFARI_UA }), false);
-    assert.equal(isBioLinkVisit({ referrer: "https://inkrevenue.online/studios", userAgent: SAFARI_UA }), false);
+    assert.equal(isBioLinkVisit({ referrer: "https://inkrevenue.se/studios", userAgent: SAFARI_UA }), false);
   });
 
   it("en okänd utm-tagg säger vilken länk som klickades och vinner över appen", () => {

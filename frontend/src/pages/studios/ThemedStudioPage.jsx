@@ -589,7 +589,7 @@ export function ThemedStudioPage({ slug, theme: themePartial = {}, photos = NO_P
                 {translate("themedStudio.website")}
               </a>
             )}
-            <span style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.35)" }}>inkrevenue.online</span>
+            <span style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.35)" }}>inkrevenue.se</span>
           </div>
         </div>
 

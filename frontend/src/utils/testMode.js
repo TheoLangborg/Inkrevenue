@@ -1,6 +1,6 @@
 // Testläget: InkRevenues teststudio syns bara när man ber om den
 // (användaren 2026-10-20). Lägg till ?test i adressen, t.ex.
-// inkrevenue.online/studios?test. Läget gäller sedan i den fliken tills den
+// inkrevenue.se/studios?test. Läget gäller sedan i den fliken tills den
 // stängs eller man öppnar en adress med ?test=av.
 const STORAGE_KEY = "inkrevenue-test-mode";
 const OFF_VALUES = new Set(["av", "off", "0", "false", "nej", "no"]);

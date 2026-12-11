@@ -226,7 +226,7 @@ describe("languagePreference.js", () => {
 
     // Efter location.replace är vår egen svenska sida hänvisaren.
     const { getEntryReferrer } = await loadPreferenceModule({
-      referrer: "https://www.inkrevenue.online/studio/royalkave",
+      referrer: "https://www.inkrevenue.se/studio/royalkave",
       sessionStorage
     });
     assert.equal(getEntryReferrer(), "https://l.instagram.com/");
@@ -239,7 +239,7 @@ describe("languagePreference.js", () => {
     const sessionStorage = createStorage();
     run({ path: "/", languages: ["en-US"], referrer: "", sessionStorage });
     const { getEntryReferrer } = await loadPreferenceModule({
-      referrer: "https://www.inkrevenue.online/",
+      referrer: "https://www.inkrevenue.se/",
       sessionStorage
     });
     assert.equal(getEntryReferrer(), "");

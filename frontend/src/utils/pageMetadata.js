@@ -6,7 +6,7 @@ const BRAND_NAME = "Ink Revenue";
 // Sajten bor på www (apex 308:ar hit). Canonical, hreflang, sitemap och schema
 // måste peka på www, annars pekar de på en omdirigering. Speglas i prerender.mjs
 // och index.html.
-export const SITE_URL = "https://www.inkrevenue.online";
+export const SITE_URL = "https://www.inkrevenue.se";
 const DEFAULT_IMAGE_PATH = "/og-image.png";
 
 // Alltid mot SITE_URL, inte window.location: en förhandsdeploy eller localhost
