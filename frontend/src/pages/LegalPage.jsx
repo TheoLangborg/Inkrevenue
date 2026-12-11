@@ -71,7 +71,7 @@ export function LegalPage({ document: documentKey }) {
           <div className="legal-page__footer" data-reveal="up">
             <p>
               {t("legal.questions")}{" "}
-              <a href="mailto:info@inkrevenue.online">info@inkrevenue.online</a>
+              <a href="mailto:info@inkrevenue.se">info@inkrevenue.se</a>
             </p>
             {other && (
               <SiteLink href={other.path}>{t("legal.readAlso", { name: otherLabel })}</SiteLink>

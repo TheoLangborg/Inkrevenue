@@ -12,7 +12,7 @@ export const SITE_OPERATOR = {
   streetAddress: "Lämmenäs 104",
   postalCode: "612 91",
   city: "Finspång",
-  email: "info@inkrevenue.online"
+  email: "info@inkrevenue.se"
 };
 
 export const SITE_OPERATOR_ADDRESS = `${SITE_OPERATOR.streetAddress}, ${SITE_OPERATOR.postalCode} ${SITE_OPERATOR.city}`;

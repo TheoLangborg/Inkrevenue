@@ -75,7 +75,7 @@ export function SiteFooter() {
             {t("footer.phone")} <a href="tel:+46732009483">+46732009483</a>
           </p>
           <p>
-            {t("footer.email")} <a href="mailto:info@inkrevenue.online">info@inkrevenue.online</a>
+            {t("footer.email")} <a href="mailto:info@inkrevenue.se">info@inkrevenue.se</a>
           </p>
           <p>
             {t("footer.address")} {SITE_OPERATOR_ADDRESS}
