@@ -4,6 +4,7 @@ import { buildPageTitle, usePageMetadata } from "../utils/pageMetadata";
 import { SiteLink } from "../utils/siteRouter";
 import { useLanguage } from "../i18n/LanguageContext";
 import { trackMetaEvent } from "../utils/metaPixel";
+import { buildMetaSignupParams, readConsent } from "../utils/marketingConsent";
 
 // ?plan=trial förväljer 30-dagars gratisperioden på CRM:ets registersida.
 const REGISTER_URL = "https://app.inkrevenue.se/register";
@@ -30,9 +31,24 @@ function useRegisterHref() {
 }
 
 // Registreringen ligger på CRM:ets domän, där pixeln inte finns. Klicket dit
-// är det närmaste en registrering som Meta kan se.
-function trackTrialClick() {
+// blir en Lead i pixeln. Har besökaren godkänt cookies får länken också med
+// samtycket och pixelns id:n, så att CRM:et kan meddela Meta när kontot väl
+// skapats (Conversions API). Läses vid klicket, eftersom valet i rutan kan
+// göras efter att sidan laddats.
+function handleTrialClick(event) {
   trackMetaEvent("Lead", { content_name: "trial" });
+
+  const extra = buildMetaSignupParams({
+    consent: readConsent(),
+    cookieString: document.cookie,
+    search: window.location.search,
+    now: Date.now()
+  });
+  if (!Object.keys(extra).length) return;
+
+  const url = new URL(event.currentTarget.href);
+  for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value);
+  event.currentTarget.href = url.toString();
 }
 
 function ArrowIcon() {
@@ -70,7 +86,7 @@ export function TrialPage() {
           <p className="lead">{t("trial.lead")}</p>
 
           <div className="cta-row">
-            <a className="btn btn-primary" href={registerHref} onClick={trackTrialClick}>
+            <a className="btn btn-primary" href={registerHref} onClick={handleTrialClick}>
               {t("trial.ctaPrimary")}
               <ArrowIcon />
             </a>
@@ -175,7 +191,7 @@ export function TrialPage() {
               {t("trial.readyText")}
             </p>
             <div className="cta-row" style={{ marginTop: 28 }}>
-              <a className="btn btn-primary" href={registerHref} onClick={trackTrialClick}>
+              <a className="btn btn-primary" href={registerHref} onClick={handleTrialClick}>
                 {t("trial.readyCta")}
                 <ArrowIcon />
               </a>

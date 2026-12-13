@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import {
   CONSENT_MAX_AGE_MS,
+  buildMetaSignupParams,
   cookieDomainsFor,
   parseConsent,
   serializeConsent
@@ -50,5 +51,35 @@ describe("cookieDomainsFor", () => {
 
   it("ger inga domäner för localhost", () => {
     assert.deepEqual(cookieDomainsFor("localhost"), []);
+  });
+});
+
+describe("buildMetaSignupParams", () => {
+  const cookieString = "inkrevenue-x=1; _fbp=fb.1.1765627200000.123; _fbc=fb.1.1765627200000.IwAR2abc";
+
+  it("lägger inget till utan godkännande, även när pixelns cookies finns kvar", () => {
+    assert.deepEqual(buildMetaSignupParams({ consent: null, cookieString, search: "", now: NOW }), {});
+    assert.deepEqual(buildMetaSignupParams({ consent: "denied", cookieString, search: "", now: NOW }), {});
+  });
+
+  it("skickar samtycket och pixelns cookies efter godkännande", () => {
+    assert.deepEqual(buildMetaSignupParams({ consent: "granted", cookieString, search: "?fbclid=annat", now: NOW }), {
+      meta_consent: "1",
+      fbp: "fb.1.1765627200000.123",
+      fbc: "fb.1.1765627200000.IwAR2abc"
+    });
+  });
+
+  it("bygger fbc av fbclid när cookien saknas", () => {
+    assert.deepEqual(
+      buildMetaSignupParams({ consent: "granted", cookieString: "", search: "?utm_source=meta&fbclid=IwAR9xyz", now: NOW }),
+      { meta_consent: "1", fbc: `fb.1.${NOW}.IwAR9xyz` }
+    );
+  });
+
+  it("skickar bara samtycket när varken cookies eller fbclid finns", () => {
+    assert.deepEqual(buildMetaSignupParams({ consent: "granted", cookieString: "", search: "", now: NOW }), {
+      meta_consent: "1"
+    });
   });
 });

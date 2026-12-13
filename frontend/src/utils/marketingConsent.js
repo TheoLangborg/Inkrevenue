@@ -64,6 +64,51 @@ export function cookieDomainsFor(hostname) {
   return domains;
 }
 
+function readCookie(cookieString, name) {
+  for (const part of String(cookieString || "").split(";")) {
+    const separator = part.indexOf("=");
+    if (separator === -1) continue;
+    if (part.slice(0, separator).trim() !== name) continue;
+
+    const value = part.slice(separator + 1).trim();
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+  return "";
+}
+
+/**
+ * Det /testa-gratis lägger till i länken till registreringen på
+ * app.inkrevenue.se. Där meddelar CRM:et Meta att ett konto skapats
+ * (tattoo-crm `metaConversionsService.js`). Bara efter "Godkänn": annars
+ * ingenting, och då skickar CRM:et inget till Meta.
+ *
+ * fbc är pixelns klick-id-cookie. Saknas den men adressen har ett fbclid
+ * byggs den i Metas format: fb.1.<tid i ms>.<fbclid>.
+ *
+ * ⚠️ Det CRM:et skickar till Meta står i policyn (legalContent.js).
+ */
+export function buildMetaSignupParams({ consent, cookieString, search, now }) {
+  if (consent !== "granted") return {};
+
+  const params = { meta_consent: "1" };
+  const fbp = readCookie(cookieString, "_fbp");
+  const fbc = readCookie(cookieString, "_fbc");
+  const fbclid = new URLSearchParams(search || "").get("fbclid");
+
+  if (fbp) params.fbp = fbp;
+  if (fbc) {
+    params.fbc = fbc;
+  } else if (fbclid) {
+    params.fbc = `fb.1.${now}.${fbclid}`;
+  }
+
+  return params;
+}
+
 function getStorage() {
   try {
     return window.localStorage;

@@ -39,7 +39,7 @@ export const LEGAL_DOCUMENTS = {
     eyebrow: "Integritetspolicy",
     title: "Så använder vi dina uppgifter",
     lead: "Vilka personuppgifter Ink Revenue behandlar, varför, hur länge och vilka rättigheter du har.",
-    updated: "2026-12-10",
+    updated: "2026-12-13",
     groups: [
       {
         heading: "Personuppgiftsansvarig",
@@ -67,7 +67,7 @@ export const LEGAL_DOCUMENTS = {
         paragraphs: PIXEL_ON
           ? [
               "Utan ditt samtycke sätter sajten inga egna cookies. I webbläsarens lagring sparas ditt språkval, ditt val om cookies och, tills du stänger fliken, ett sessions-id för besöksräkning och id:t för ditt utkast. På studiosidor med betalning sätter Stripe cookies för att förhindra bedrägerier.",
-              "Godkänner du det i rutan om cookies laddas Metas pixel på Ink Revenues sidor för studioägare, aldrig på studiornas sidor. Pixeln sätter cookies som sparas i högst 90 dagar och skickar till Meta vilka av sidorna du besöker och om du går vidare till registreringen eller skickar en förfrågan om strategisamtal. Vi använder det för att visa och mäta annonser för Ink Revenue på Facebook och Instagram. Grund: samtycke. Valet gäller i 12 månader, och du ändrar det under ”Cookies” längst ned på sidan.",
+              "Godkänner du det i rutan om cookies laddas Metas pixel på Ink Revenues sidor för studioägare, aldrig på studiornas sidor. Pixeln sätter cookies som sparas i högst 90 dagar och skickar till Meta vilka av sidorna du besöker och om du går vidare till registreringen eller skickar en förfrågan om strategisamtal. Skapar du sedan ett konto meddelar vår server Meta det, med din e-postadress och ditt telefonnummer i hashad form, din IP-adress, din webbläsare och pixelns id:n. Vi använder det för att visa och mäta annonser för Ink Revenue på Facebook och Instagram. Grund: samtycke. Valet gäller i 12 månader, och du ändrar det under ”Cookies” längst ned på sidan.",
               "För insamlingen och överföringen till Meta är vi och Meta Platforms Ireland Ltd gemensamt personuppgiftsansvariga. För Metas egen behandling efter det är Meta ansvarigt, se facebook.com/privacy/policy."
             ]
           : [
@@ -167,7 +167,7 @@ const LEGAL_DOCUMENTS_EN = {
         paragraphs: PIXEL_ON
           ? [
               "Without your consent the site sets no cookies of its own. Your browser's storage holds your language choice, your cookie choice and, until you close the tab, a session ID for counting visits and the ID of your draft. On studio pages that take payments, Stripe sets cookies to prevent fraud.",
-              "If you accept in the cookie box, Meta's pixel is loaded on Ink Revenue's pages for studio owners, never on the studios' pages. The pixel sets cookies that are kept for at most 90 days and sends Meta which of those pages you visit and whether you go on to sign up or send a strategy call request. We use this to show and measure ads for Ink Revenue on Facebook and Instagram. Basis: consent. Your choice is valid for 12 months, and you change it under “Cookies” at the bottom of the page.",
+              "If you accept in the cookie box, Meta's pixel is loaded on Ink Revenue's pages for studio owners, never on the studios' pages. The pixel sets cookies that are kept for at most 90 days and sends Meta which of those pages you visit and whether you go on to sign up or send a strategy call request. If you then create an account, our server tells Meta, with your email address and phone number in hashed form, your IP address, your browser and the pixel's identifiers. We use this to show and measure ads for Ink Revenue on Facebook and Instagram. Basis: consent. Your choice is valid for 12 months, and you change it under “Cookies” at the bottom of the page.",
               "We and Meta Platforms Ireland Ltd are joint controllers for the collection and transfer to Meta. Meta is responsible for its own processing after that, see facebook.com/privacy/policy."
             ]
           : [
